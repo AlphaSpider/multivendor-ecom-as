@@ -1,0 +1,10 @@
+{% load humanize %}{% if top_bid %}
+  Starting price:
+  <strong>AED {{ starting_price|floatformat:0|intcomma }}</strong>.
+  The next valid bid must be at least
+  <strong>AED {{ minimum_bid|floatformat:0|intcomma }}</strong>.
+  {% if not reserve_met %}No bid has met the starting price yet.{% endif %}
+{% else %}
+  The first valid bid must be at least the starting price.
+{% endif %}
+Ties are decided in favour of the earliest bid.

@@ -1118,6 +1118,107 @@ class BiddingTests(AuctionTestBase):
         self.assertEqual(highest.bidder, self.bidder_two)
 
 
+class AuctionBidAjaxTests(AuctionTestBase):
+    """In-place bidding returns JSON so the detail page never reloads."""
+
+    def setUp(self):
+        self.auction = self.make_live()
+
+    def bid_url(self):
+        return reverse(
+            "auction_marketplace:bid",
+            kwargs={"emirate_slug": self.emirate.slug, "pk": self.auction.pk},
+        )
+
+    def ajax_bid(self, amount, client_bid_id=None):
+        return self.client.post(
+            self.bid_url(),
+            {
+                "amount": amount,
+                "client_bid_id": str(client_bid_id or uuid.uuid4()),
+            },
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+            HTTP_ACCEPT="application/json",
+        )
+
+    def test_ajax_bid_returns_updated_panel_state(self):
+        self.client.force_login(self.bidder_one)
+
+        response = self.ajax_bid("150.00")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["ok"])
+        self.assertTrue(data["created"])
+        self.assertEqual(data["top_bid_display"], "150")
+        self.assertEqual(
+            Decimal(data["minimum_bid"]),
+            Decimal("150.00") + Decimal(settings.AUCTION_MIN_BID_INCREMENT),
+        )
+        self.assertEqual(data["bid_count"], 1)
+        self.assertTrue(data["can_bid"])
+        self.assertTrue(data["next_client_bid_id"])
+        self.assertIn("AED 150", data["history_html"])
+        self.assertIn("You", data["history_html"])
+        self.assertIn("AED 151", data["guidance_html"])
+        self.assertEqual(self.auction.bids.count(), 1)
+
+    def test_ajax_bid_error_returns_json_without_redirect(self):
+        self.place(self.auction, self.bidder_two, "150.00")
+        self.client.force_login(self.bidder_one)
+
+        response = self.ajax_bid("150.00")
+
+        self.assertEqual(response.status_code, 400)
+        data = response.json()
+        self.assertFalse(data["ok"])
+        self.assertIn("Bid at least AED 151.00", data["error"])
+        self.assertEqual(self.auction.bids.count(), 1)
+
+    def test_ajax_bid_is_idempotent_on_the_same_client_id(self):
+        self.client.force_login(self.bidder_one)
+        client_bid_id = uuid.uuid4()
+
+        first = self.ajax_bid("150.00", client_bid_id)
+        second = self.ajax_bid("190.00", client_bid_id)
+
+        self.assertTrue(first.json()["created"])
+        self.assertFalse(second.json()["created"])
+        self.assertEqual(second.json()["message"], "That bid was already recorded.")
+        self.assertEqual(self.auction.bids.count(), 1)
+
+    def test_ajax_bid_marks_the_last_allowed_bid(self):
+        self.client.force_login(self.bidder_one)
+
+        with override_settings(AUCTION_MAX_BIDS_PER_USER=1):
+            response = self.ajax_bid("150.00")
+
+        data = response.json()
+        self.assertFalse(data["can_bid"])
+        self.assertTrue(data["limit_reached"])
+        self.assertEqual(data["next_client_bid_id"], "")
+
+    def test_ajax_bid_requires_sign_in(self):
+        response = self.ajax_bid("150.00")
+
+        self.assertEqual(response.status_code, 401)
+        data = response.json()
+        self.assertFalse(data["ok"])
+        self.assertEqual(data["login_url"], reverse("accounts:login"))
+
+    def test_detail_page_exposes_in_place_bid_hooks(self):
+        self.client.force_login(self.bidder_one)
+
+        response = self.client.get(self.detail_url(self.auction))
+
+        self.assertContains(response, "data-bid-form")
+        self.assertContains(response, "data-bid-amount")
+        self.assertContains(response, "data-bid-feedback")
+        self.assertContains(response, "data-bid-history")
+        self.assertContains(response, "data-bid-price")
+        self.assertContains(response, "id_client_bid_id")
+
+
 class AwardTests(AuctionTestBase):
     def test_confirming_a_locked_bid_creates_an_auction_deal_without_a_listing(self):
         auction = self.make_live()

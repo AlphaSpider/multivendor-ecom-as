@@ -7,7 +7,7 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/deals.css' %}">
-<link rel="stylesheet" href="{% static 'css/auctions.css' %}?v=1.6">
+<link rel="stylesheet" href="{% static 'css/auctions.css' %}?v=1.7">
 <link rel="stylesheet" href="{% static 'css/listing_detail.css' %}?v=1.1">
 {% endblock %}
 
@@ -162,26 +162,15 @@
 
       <div class="detail-price-box">
         {% if top_bid %}
-          <p class="detail-price">AED {{ top_bid.amount|floatformat:0|intcomma }}</p>
-          <span class="muted small">current highest bid</span>
+          <p class="detail-price" data-bid-price>AED {{ top_bid.amount|floatformat:0|intcomma }}</p>
+          <span class="muted small" data-bid-price-label>current highest bid</span>
         {% else %}
-          <p class="detail-price">AED {{ starting_price|floatformat:0|intcomma }}</p>
-          <span class="muted small">starting price</span>
+          <p class="detail-price" data-bid-price>AED {{ starting_price|floatformat:0|intcomma }}</p>
+          <span class="muted small" data-bid-price-label>starting price</span>
         {% endif %}
       </div>
 
-      <p class="muted small auction-panel-note">
-        {% if top_bid %}
-          Starting price:
-          <strong>AED {{ starting_price|floatformat:0|intcomma }}</strong>.
-          The next valid bid must be at least
-          <strong>AED {{ minimum_bid|floatformat:0|intcomma }}</strong>.
-          {% if not reserve_met %}No bid has met the starting price yet.{% endif %}
-        {% else %}
-          The first valid bid must be at least the starting price.
-        {% endif %}
-        Ties are decided in favour of the earliest bid.
-      </p>
+      <p class="muted small auction-panel-note" data-bid-guidance>{% include "auctions/partials/bid_guidance.html" %}</p>
 
       <!-- Quick Specifications Grid -->
       <div class="detail-specs-grid">
@@ -214,19 +203,21 @@
       {% endif %}
 
       {% if can_bid %}
-        <form class="offer-form" method="post" action="{% url 'auction_marketplace:bid' emirate_slug=emirate.slug pk=auction.pk %}">
+        <form class="offer-form" method="post" action="{% url 'auction_marketplace:bid' emirate_slug=emirate.slug pk=auction.pk %}" data-bid-form>
           {% csrf_token %}
           {{ bid_form.client_bid_id }}
           <label class="field-label" for="{{ bid_form.amount.id_for_label }}">Your bid (AED)</label>
           <div class="offer-form-row">
-            <input class="input" type="number" name="amount" id="{{ bid_form.amount.id_for_label }}" min="{{ minimum_bid }}" step="1" inputmode="decimal" placeholder="{{ minimum_bid|floatformat:0 }}" required>
-            <button class="btn btn-primary" type="submit">Place bid</button>
+            <input class="input" type="number" name="amount" id="{{ bid_form.amount.id_for_label }}" min="{{ minimum_bid }}" step="1" inputmode="decimal" placeholder="{{ minimum_bid|floatformat:0 }}" required data-bid-amount>
+            <button class="btn btn-primary" type="submit" data-bid-submit>Place bid</button>
           </div>
+          <p class="auction-bid-feedback" data-bid-feedback role="status" aria-live="polite" hidden></p>
           <p class="muted small">
             Your name is not shown to other bidders. A bid is a commitment to buy at
             that price if ManzilCart locks it and you confirm.
           </p>
         </form>
+        <p class="muted small auction-panel-note" data-bid-limit-note hidden>You have reached the bid limit for this auction.</p>
       {% elif auction.status == "live" and auction.is_public %}
         {% if not user.is_authenticated %}
           <div class="contact-panel">
@@ -347,37 +338,9 @@
   <div class="auction-records">
     <section class="panel">
       <h2>Bid history</h2>
-      {% if bids %}
-        <div class="auction-table-wrap">
-          <table class="auction-bid-table">
-            <thead>
-              <tr>
-                <th scope="col">Bid</th>
-                <th scope="col">Bidder</th>
-                <th scope="col">Placed</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for bid in bids %}
-                <tr>
-                  <td>
-                    AED {{ bid.amount|floatformat:0|intcomma }}
-                    {% if forloop.first %}<span class="badge">Highest</span>{% endif %}
-                  </td>
-                  <td>{{ bid.viewer_name }}</td>
-                  <td class="muted small">{{ bid.created_at|date:"j M Y, H:i" }}</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        <p class="muted small">
-          Bid amounts are public. Bidder identities are hidden from other bidders.
-          ManzilCart staff see who bid.
-        </p>
-      {% else %}
-        <p class="muted">No bids have been placed.</p>
-      {% endif %}
+      <div data-bid-history>
+        {% include "auctions/partials/bid_history.html" %}
+      </div>
     </section>
 
     {% if selections %}

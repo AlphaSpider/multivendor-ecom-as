@@ -10,6 +10,7 @@ processing itself lives in the management command, not in a request/response cyc
 
 from __future__ import annotations
 
+import uuid
 from decimal import Decimal
 
 from django.conf import settings
@@ -18,8 +19,9 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.views import View
@@ -77,6 +79,86 @@ def _get_application(pk: int, user) -> AuctionApplication:
     if application.applicant_id != user.pk and not user.is_staff:
         raise Http404("Application not found.")
     return application
+
+
+def _is_ajax(request) -> bool:
+    return (
+        request.headers.get("x-requested-with") == "XMLHttpRequest"
+        or "application/json" in request.headers.get("Accept", "")
+        or request.content_type == "application/json"
+    )
+
+
+def _money_display(value) -> str:
+    return f"{value:,.0f}"
+
+
+def _bid_history_for(auction: Auction, user) -> list:
+    """Public bid list with privacy-aware bidder labels for one viewer."""
+    is_authenticated = bool(getattr(user, "is_authenticated", False))
+    is_seller = is_authenticated and user.pk == auction.seller_id
+    is_staff = is_authenticated and user.is_staff
+    bids = list(
+        auction.bids.select_related("bidder")
+        .filter(voided_at__isnull=True)
+        .order_by("-amount", "created_at", "id")
+    )
+
+    labels: dict[int, str] = {}
+    for bid in bids:
+        if bid.bidder_id not in labels:
+            labels[bid.bidder_id] = f"Bidder {len(labels) + 1}"
+        bid.is_viewer = is_authenticated and bid.bidder_id == user.pk
+        if bid.is_viewer:
+            bid.viewer_name = "You"
+        elif is_seller or is_staff:
+            bid.viewer_name = (
+                bid.bidder.display_name
+                or bid.bidder.short_name
+                or f"Member {bid.bidder_id}"
+            )
+        else:
+            bid.viewer_name = labels[bid.bidder_id]
+    return bids
+
+
+def _bid_panel_state(auction: Auction, user) -> dict:
+    """Everything the bid panel needs after a bid without reloading the page."""
+    bids = _bid_history_for(auction, user)
+    top_bid = bids[0] if bids else None
+    increment = Decimal(settings.AUCTION_MIN_BID_INCREMENT)
+    starting_price = auction.starting_price
+    minimum_bid = (
+        max(top_bid.amount + increment, starting_price)
+        if top_bid is not None
+        else starting_price
+    )
+
+    application = getattr(auction, "application", None)
+    is_seller = user.pk == auction.seller_id
+    is_applicant = bool(
+        application is not None and application.applicant_id == user.pk
+    )
+    viewer_bid_count = auction.bids.filter(bidder=user).count()
+    bid_limit = settings.AUCTION_MAX_BIDS_PER_USER
+    can_bid = bool(
+        not is_seller
+        and not is_applicant
+        and auction.is_open_for_bids
+        and getattr(user, "is_mobile_verified", False)
+        and viewer_bid_count < bid_limit
+    )
+    return {
+        "bids": bids,
+        "top_bid": top_bid,
+        "starting_price": starting_price,
+        "minimum_bid": minimum_bid,
+        "viewer_bid_count": viewer_bid_count,
+        "bid_limit": bid_limit,
+        "limit_reached": viewer_bid_count >= bid_limit,
+        "can_bid": can_bid,
+        "reserve_met": services.highest_eligible_bid(auction) is not None,
+    }
 
 
 def _validate_uploads(uploaded_files) -> list[str]:
@@ -144,11 +226,7 @@ class AuctionDetailView(EmirateRequiredMixin, TemplateView):
         )
         is_staff = is_authenticated and user.is_staff
 
-        bids = list(
-            auction.bids.select_related("bidder")
-            .filter(voided_at__isnull=True)
-            .order_by("-amount", "created_at", "id")
-        )
+        bids = _bid_history_for(auction, user)
         highest_eligible = services.highest_eligible_bid(auction)
         top_bid = bids[0] if bids else None
         increment = Decimal(settings.AUCTION_MIN_BID_INCREMENT)
@@ -170,24 +248,6 @@ class AuctionDetailView(EmirateRequiredMixin, TemplateView):
             and getattr(user, "is_mobile_verified", False)
             and viewer_bid_count < settings.AUCTION_MAX_BIDS_PER_USER
         )
-
-        # Bidder identities stay private to other bidders. The seller and staff need
-        # them for operations; everyone else sees stable ordinal labels.
-        labels: dict[int, str] = {}
-        for bid in bids:
-            if bid.bidder_id not in labels:
-                labels[bid.bidder_id] = f"Bidder {len(labels) + 1}"
-            bid.is_viewer = is_authenticated and bid.bidder_id == user.pk
-            if bid.is_viewer:
-                bid.viewer_name = "You"
-            elif is_seller or is_staff:
-                bid.viewer_name = (
-                    bid.bidder.display_name
-                    or bid.bidder.short_name
-                    or f"Member {bid.bidder_id}"
-                )
-            else:
-                bid.viewer_name = labels[bid.bidder_id]
 
         pending = (
             auction.selections.filter(status=AuctionSelection.Status.PENDING)
@@ -553,42 +613,105 @@ class AuctionUpdateView(LoginRequiredMixin, EmirateRequiredMixin, View):
 
 
 class AuctionBidView(LoginRequiredMixin, EmirateRequiredMixin, View):
-    """Place a bid on a live auction (server-side validation only)."""
+    """Place a bid on a live auction, with a JSON path for in-place bidding."""
 
     login_url = "accounts:login"
 
+    def handle_no_permission(self):
+        if _is_ajax(self.request):
+            return JsonResponse(
+                {
+                    "ok": False,
+                    "error": "Please sign in to bid.",
+                    "login_url": reverse("accounts:login"),
+                },
+                status=401,
+            )
+        return super().handle_no_permission()
+
+    def _failed(self, request, auction, message, *, is_ajax):
+        if is_ajax:
+            return JsonResponse({"ok": False, "error": message}, status=400)
+        messages.error(request, message)
+        return redirect(
+            "auction_marketplace:detail",
+            emirate_slug=self.emirate.slug,
+            pk=auction.pk,
+        )
+
     def post(self, request, *args, **kwargs):
+        is_ajax = _is_ajax(request)
         auction = _get_auction(kwargs["pk"], self.emirate, request.user)
         auction = services.refresh_auction_state(auction)
         form = BidForm(request.POST)
 
         if not form.is_valid():
-            messages.error(request, "Enter a valid bid amount.")
-        else:
-            try:
-                bid, created = services.place_bid(
-                    auction,
-                    bidder=request.user,
-                    amount=form.cleaned_data["amount"],
-                    client_bid_id=form.cleaned_data.get("client_bid_id"),
-                    request=request,
-                )
-            except DomainError as exc:
-                messages.error(request, exc.message)
-            except ValidationError as exc:
-                messages.error(request, " ".join(exc.messages))
-            else:
-                if created:
-                    messages.success(
-                        request, f"Your bid of AED {bid.amount} has been placed."
-                    )
-                else:
-                    messages.info(request, "That bid was already recorded.")
+            return self._failed(
+                request, auction, "Enter a valid bid amount.", is_ajax=is_ajax
+            )
 
-        return redirect(
-            "auction_marketplace:detail",
-            emirate_slug=self.emirate.slug,
-            pk=auction.pk,
+        try:
+            bid, created = services.place_bid(
+                auction,
+                bidder=request.user,
+                amount=form.cleaned_data["amount"],
+                client_bid_id=form.cleaned_data.get("client_bid_id"),
+                request=request,
+            )
+        except DomainError as exc:
+            return self._failed(request, auction, exc.message, is_ajax=is_ajax)
+        except ValidationError as exc:
+            return self._failed(
+                request, auction, " ".join(exc.messages), is_ajax=is_ajax
+            )
+
+        if created:
+            message = f"Your bid of AED {_money_display(bid.amount)} has been placed."
+        else:
+            message = "That bid was already recorded."
+
+        if not is_ajax:
+            if created:
+                messages.success(request, message)
+            else:
+                messages.info(request, message)
+            return redirect(
+                "auction_marketplace:detail",
+                emirate_slug=self.emirate.slug,
+                pk=auction.pk,
+            )
+
+        auction.refresh_from_db()
+        state = _bid_panel_state(auction, request.user)
+        history_html = render_to_string(
+            "auctions/partials/bid_history.html", {"bids": state["bids"]}
+        )
+        guidance_html = render_to_string(
+            "auctions/partials/bid_guidance.html",
+            {
+                "top_bid": state["top_bid"],
+                "starting_price": state["starting_price"],
+                "minimum_bid": state["minimum_bid"],
+                "reserve_met": state["reserve_met"],
+            },
+        )
+        return JsonResponse(
+            {
+                "ok": True,
+                "created": created,
+                "message": message,
+                "top_bid_display": _money_display(state["top_bid"].amount),
+                "minimum_bid": str(state["minimum_bid"]),
+                "minimum_bid_display": _money_display(state["minimum_bid"]),
+                "bid_count": len(state["bids"]),
+                "can_bid": state["can_bid"],
+                "limit_reached": state["limit_reached"],
+                "history_html": history_html,
+                "guidance_html": guidance_html,
+                "next_client_bid_id": (
+                    str(uuid.uuid4()) if state["can_bid"] else ""
+                ),
+            }
         )
 
 

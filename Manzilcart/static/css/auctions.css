@@ -358,6 +358,35 @@
   margin: 0;
 }
 
+.auction-bid-feedback {
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.auction-bid-feedback.is-success {
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  border-color: var(--brand-soft);
+}
+
+.auction-bid-feedback.is-error {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: rgba(220, 38, 38, 0.28);
+}
+
+.offer-form.is-submitting {
+  opacity: 0.75;
+}
+
+.offer-form.is-submitting .btn {
+  cursor: wait;
+}
+
 .auction-msg-btn {
   width: 100%;
 }

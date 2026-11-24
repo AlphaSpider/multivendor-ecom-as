@@ -1,0 +1,31 @@
+{% load humanize %}{% if bids %}
+  <div class="auction-table-wrap">
+    <table class="auction-bid-table">
+      <thead>
+        <tr>
+          <th scope="col">Bid</th>
+          <th scope="col">Bidder</th>
+          <th scope="col">Placed</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for bid in bids %}
+          <tr>
+            <td>
+              AED {{ bid.amount|floatformat:0|intcomma }}
+              {% if forloop.first %}<span class="badge">Highest</span>{% endif %}
+            </td>
+            <td>{{ bid.viewer_name }}</td>
+            <td class="muted small">{{ bid.created_at|date:"j M Y, H:i" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted small">
+    Bid amounts are public. Bidder identities are hidden from other bidders.
+    ManzilCart staff see who bid.
+  </p>
+{% else %}
+  <p class="muted">No bids have been placed.</p>
+{% endif %}

@@ -1976,5 +1976,141 @@ var uiPhrases = {
   }
 
   initWishlistAsync();
+
+  // --- Asynchronous Auction Bidding ---------------------------------------
+  function initAuctionBiddingAsync() {
+    var form = document.querySelector("[data-bid-form]");
+    if (!form) return;
+
+    var amountInput = form.querySelector("[data-bid-amount]");
+    var submitBtn = form.querySelector("[data-bid-submit]");
+    var feedback = form.querySelector("[data-bid-feedback]");
+    var priceEl = document.querySelector("[data-bid-price]");
+    var priceLabel = document.querySelector("[data-bid-price-label]");
+    var guidanceEl = document.querySelector("[data-bid-guidance]");
+    var historyEl = document.querySelector("[data-bid-history]");
+    var limitNote = document.querySelector("[data-bid-limit-note]");
+    var clientIdInput = form.querySelector("input[name='client_bid_id']");
+    var submitting = false;
+
+    function setFeedback(message, type) {
+      if (!feedback) {
+        if (message) showToast(message, type);
+        return;
+      }
+      feedback.textContent = message;
+      feedback.classList.remove("is-success", "is-error");
+      if (type) feedback.classList.add("is-" + type);
+      feedback.hidden = !message;
+    }
+
+    function finish() {
+      submitting = false;
+      form.classList.remove("is-submitting");
+      form.removeAttribute("aria-busy");
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = submitBtn.getAttribute("data-label") || "Place bid";
+      }
+    }
+
+    function applyBidState(data) {
+      if (priceEl && data.top_bid_display) {
+        priceEl.textContent = "AED " + data.top_bid_display;
+      }
+      if (priceLabel) priceLabel.textContent = "current highest bid";
+      if (guidanceEl && typeof data.guidance_html === "string") {
+        guidanceEl.innerHTML = data.guidance_html;
+      }
+      if (historyEl && typeof data.history_html === "string") {
+        historyEl.innerHTML = data.history_html;
+      }
+      if (amountInput) {
+        if (data.minimum_bid) amountInput.min = data.minimum_bid;
+        amountInput.placeholder = data.minimum_bid_display || "";
+        amountInput.value = "";
+      }
+      if (clientIdInput && data.next_client_bid_id) {
+        clientIdInput.value = data.next_client_bid_id;
+      }
+
+      setFeedback(data.message || "Your bid was placed.", "success");
+      showToast(data.message || "Your bid was placed.", "success");
+
+      if (!data.can_bid) {
+        form.hidden = true;
+        if (limitNote) {
+          limitNote.textContent = data.limit_reached
+            ? "You have reached the bid limit for this auction."
+            : "Bidding is closed for this auction.";
+          limitNote.hidden = false;
+        }
+      }
+    }
+
+    form.addEventListener("submit", function (event) {
+      if (!window.fetch || !window.FormData) return;
+      event.preventDefault();
+      if (submitting) return;
+
+      submitting = true;
+      form.classList.add("is-submitting");
+      form.setAttribute("aria-busy", "true");
+      if (submitBtn) {
+        if (!submitBtn.getAttribute("data-label")) {
+          submitBtn.setAttribute("data-label", submitBtn.textContent.trim());
+        }
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Placing bid…";
+      }
+      setFeedback("", "");
+
+      fetch(form.getAttribute("action"), {
+        method: "POST",
+        headers: {
+          "X-Requested-With": "XMLHttpRequest",
+          "Accept": "application/json",
+          "X-CSRFToken": getCsrfToken(form),
+        },
+        body: new FormData(form),
+      })
+        .then(function (res) {
+          if (res.status === 401) {
+            return res
+              .json()
+              .then(function (data) {
+                window.location.href = data.login_url || "/accounts/login/";
+              })
+              .catch(function () {
+                window.location.href = "/accounts/login/";
+              });
+          }
+          return res
+            .json()
+            .catch(function () {
+              return null;
+            })
+            .then(function (data) {
+              if (!res.ok || !data || data.ok === false) {
+                var error = data && data.error ? data.error : "Could not place your bid.";
+                setFeedback(error, "error");
+                showToast(error, "error");
+                return;
+              }
+              applyBidState(data);
+            });
+        })
+        .catch(function () {
+          var error = "Could not place your bid. Check your connection and try again.";
+          setFeedback(error, "error");
+          showToast(error, "error");
+        })
+        .then(function () {
+          finish();
+        });
+    });
+  }
+
+  initAuctionBiddingAsync();
 })();
 
