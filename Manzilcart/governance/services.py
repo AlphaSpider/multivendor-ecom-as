@@ -62,14 +62,36 @@ def content_type_for(value):
     return None
 
 
+def _chat_customer(item: ChatItem):
+    """Who should see staff chat about ``item``.
+
+    Auctions belong to the ManzilCart account once staff publish them, so the
+    person operations needs to talk to is the applicant recorded on the
+    application. Listings, and legacy auctions without an application, talk to
+    their seller.
+    """
+    if isinstance(item, Auction):
+        application = getattr(item, "application", None)
+        if application is not None and application.applicant_id:
+            return application.applicant
+    return item.seller
+
+
 def get_thread(item: ChatItem) -> ListingChatThread:
     """The (single) admin chat thread for a moderated item."""
     content_type = ContentType.objects.get_for_model(type(item))
+    customer = _chat_customer(item)
     thread, _created = ListingChatThread.objects.get_or_create(
         content_type=content_type,
         object_id=item.pk,
-        defaults={"customer": item.seller},
+        defaults={"customer": customer},
     )
+    # A thread accidentally opened against the platform account (for example
+    # before the ownership transfer shipped) is handed back to the applicant.
+    # Never move a real member out of a thread.
+    if thread.customer_id != customer.pk and thread.customer.is_platform_account:
+        thread.customer = customer
+        thread.save(update_fields=["customer"])
     return thread
 
 

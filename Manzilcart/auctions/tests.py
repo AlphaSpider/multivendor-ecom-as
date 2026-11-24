@@ -36,6 +36,7 @@ from auctions.models import (
 from catalog.models import Category, Listing
 from core.exceptions import LocationError, PermissionDeniedError, StateTransitionError
 from core.models import AuditEvent
+from core.team import get_team_account
 from deals.models import Deal
 from locations.models import Emirate, ServiceArea
 from moderation.models import AuctionReview
@@ -771,7 +772,8 @@ class AuctionApplicationWorkflowTests(AuctionTestBase):
 
         auction.refresh_from_db()
         application.refresh_from_db()
-        self.assertEqual(auction.seller, self.seller)
+        self.assertEqual(auction.seller, get_team_account())
+        self.assertTrue(auction.seller.is_platform_account)
         self.assertEqual(auction.moderation_status, Auction.ModerationStatus.APPROVED)
         self.assertEqual(auction.approved_by, self.admin_user)
         self.assertEqual(auction.reserve_price, Decimal("315.00"))
@@ -786,6 +788,45 @@ class AuctionApplicationWorkflowTests(AuctionTestBase):
                 idempotency_key=f"application:{application.pk}:listed"
             ).exists()
         )
+
+    def test_application_auction_is_owned_by_the_manzilcart_team(self):
+        application = self.create_application(submit=True)
+        auction = services.create_auction_from_application(
+            application,
+            actor=self.admin_user,
+            **self.auction_kwargs(application),
+        )
+
+        team = get_team_account()
+        self.assertTrue(team.is_platform_account)
+        self.assertEqual(auction.seller_id, team.pk)
+        self.assertNotEqual(auction.seller_id, application.applicant_id)
+        self.assertTrue(
+            auction.events.filter(
+                event_type=AuctionEvent.Type.OWNERSHIP_TRANSFERRED
+            ).exists()
+        )
+
+    def test_applicant_cannot_bid_on_the_item_they_submitted(self):
+        now = timezone.now()
+        application = self.create_application(submit=True)
+        auction = services.create_auction_from_application(
+            application,
+            actor=self.admin_user,
+            **self.auction_kwargs(
+                application,
+                start_at=now - timedelta(minutes=5),
+                end_at=now + timedelta(hours=3),
+            ),
+        )
+        services.open_scheduled_auction(auction.pk)
+
+        with self.assertRaises(PermissionDeniedError):
+            services.place_bid(
+                auction,
+                bidder=application.applicant,
+                amount=Decimal("315.00"),
+            )
 
     def test_staff_can_save_a_private_draft_before_publishing(self):
         application = self.create_application(submit=True)
@@ -1209,8 +1250,8 @@ class AuctionImageTests(AuctionTestBase):
         self.assertContains(response, "auction-bidding-panel")
         self.assertContains(response, "auction-about-panel")
         self.assertLess(
-            response.content.index(b"<h2>Bidding</h2>"),
-            response.content.index(b"<h2>About this item</h2>"),
+            response.content.index(b"auction-bidding-panel"),
+            response.content.index(b"auction-about-panel"),
         )
 
 

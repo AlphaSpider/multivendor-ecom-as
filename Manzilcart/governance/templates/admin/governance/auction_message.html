@@ -1,0 +1,53 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div class="gov-page-head">
+  <div>
+    <p class="gov-eyebrow">Auction messages</p>
+    <h1>{{ conversation.auction.title }}</h1>
+    <p class="gov-subtitle">
+      {{ conversation.auction.reference }}
+      · Buyer: {{ conversation.buyer.display_name|default:conversation.buyer.phone }}
+      ({{ conversation.buyer.phone }})
+      · <a href="{{ conversation.auction.get_absolute_url }}" target="_blank" rel="noopener">View auction</a>
+    </p>
+  </div>
+  <div class="gov-page-actions">
+    <a class="button" href="{% url 'admin:governance_auction_messages' %}">All messages</a>
+    <a class="button" href="{% url 'admin:governance_bid_monitor' %}">Bid monitor</a>
+  </div>
+</div>
+
+<div class="governance-panel">
+  <div class="governance-chat-scroll" style="height: 460px;">
+    {% for message in chat_messages %}
+      <div class="governance-chat-msg {% if message.sender_id == conversation.seller_id %}governance-chat-msg-staff{% else %}governance-chat-msg-seller{% endif %}">
+        {{ message.body|linebreaksbr }}
+        <span class="governance-chat-meta">
+          {% if message.sender_id == conversation.seller_id %}
+            ManzilCart
+          {% else %}
+            {{ conversation.buyer.display_name|default:conversation.buyer.phone }}
+          {% endif %}
+          · {{ message.created_at|time:"H:i" }} {{ message.created_at|date:"j M" }}
+          {% if message.sender_id == conversation.seller_id and message.read_at %} ✓ read{% endif %}
+        </span>
+      </div>
+    {% empty %}
+      <p class="governance-chat-empty">No messages yet.</p>
+    {% endfor %}
+  </div>
+
+  <form method="post" class="governance-chat-composer">
+    {% csrf_token %}
+    <textarea name="body" rows="3" maxlength="{{ max_message_length }}" required
+              placeholder="Reply to the buyer as ManzilCart…"></textarea>
+    <div class="governance-chat-actions">
+      <span class="governance-chat-meta">
+        Sent from the ManzilCart team account; the buyer sees “ManzilCart”.
+      </span>
+      <button type="submit" class="button default">Send reply</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

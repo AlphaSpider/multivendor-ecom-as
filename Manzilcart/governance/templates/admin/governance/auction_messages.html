@@ -1,0 +1,68 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div class="gov-page-head">
+  <div>
+    <p class="gov-eyebrow">Auction operations</p>
+    <h1>Auction messages</h1>
+    <p class="gov-subtitle">
+      Buyer questions about auctions owned by ManzilCart. Replying here posts as the
+      ManzilCart team account, so the buyer sees one consistent contact.
+    </p>
+  </div>
+  <div class="gov-page-actions">
+    <a class="button" href="{% url 'admin:governance_bid_monitor' %}">Bid monitor</a>
+    <a class="button" href="{% url 'admin:governance_auction_applications' %}">Application queue</a>
+  </div>
+</div>
+
+<div class="governance-panel">
+  <h2>Buyer threads</h2>
+  <table class="governance-table">
+    <thead>
+      <tr>
+        <th>Auction</th>
+        <th>Buyer</th>
+        <th>Messages</th>
+        <th>Unread</th>
+        <th>Last activity</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for conversation in conversations %}
+        <tr>
+          <td>
+            {{ conversation.auction.reference }} — {{ conversation.auction.title|truncatechars:40 }}
+            <br>
+            <span class="governance-kpi-label">{{ conversation.auction.get_status_display }}</span>
+          </td>
+          <td>
+            {{ conversation.buyer.display_name|default:conversation.buyer.phone }}
+            <br>
+            <span class="governance-kpi-label">{{ conversation.buyer.phone }}</span>
+          </td>
+          <td>{{ conversation.message_count }}</td>
+          <td>
+            {% if conversation.unread_buyer_messages %}
+              <span class="governance-badge-unread">{{ conversation.unread_buyer_messages }}</span>
+            {% else %}
+              —
+            {% endif %}
+          </td>
+          <td>{{ conversation.last_message_at|date:"j M H:i"|default:"—" }}</td>
+          <td>
+            <a class="button default" href="{% url 'admin:governance_auction_message' conversation.pk %}">Open</a>
+          </td>
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="6">
+            No buyer messages yet. Buyers use “Message ManzilCart” on an auction page.
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

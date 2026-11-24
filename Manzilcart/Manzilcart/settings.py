@@ -545,6 +545,11 @@ SMS_SENDER_ID = env("SMS_SENDER_ID", "ManzilCart")
 WHATSAPP_OTP_TEMPLATE = env("WHATSAPP_OTP_TEMPLATE", "manzilcart_otp")
 
 # --- Auctions --------------------------------------------------------------
+# Canonical ManzilCart account that owns every auction post. It is not a member:
+# auctions created from applications are assigned to this account and the
+# applicant remains recorded on the application.
+MANZILCART_TEAM_PHONE = env("MANZILCART_TEAM_PHONE", "+971500000000")
+MANZILCART_TEAM_NAME = env("MANZILCART_TEAM_NAME", "ManzilCart Team")
 # Confirmation window offered to a bidder the seller has locked in.
 AUCTION_CONFIRMATION_WINDOW_HOURS = env_int("AUCTION_CONFIRMATION_WINDOW_HOURS", 6)
 AUCTION_MIN_DURATION_HOURS = env_int("AUCTION_MIN_DURATION_HOURS", 1)

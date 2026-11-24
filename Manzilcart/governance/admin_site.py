@@ -43,6 +43,11 @@ GOVERNANCE_NAV = [
         "url_name": "admin:governance_bid_monitor",
     },
     {
+        "name": _("Auction messages"),
+        "url_name": "admin:governance_auction_messages",
+        "badge_key": "auction_messages",
+    },
+    {
         "name": _("Vendors"),
         "url_name": "admin:governance_vendors",
     },
@@ -114,6 +119,16 @@ class ManzilcartAdminSite(admin.AdminSite):
                 name="governance_bid_auction",
             ),
             path(
+                "auction-messages/",
+                self.admin_view(admin_views.auction_messages),
+                name="governance_auction_messages",
+            ),
+            path(
+                "auction-messages/<int:conversation_id>/",
+                self.admin_view(admin_views.auction_message),
+                name="governance_auction_message",
+            ),
+            path(
                 "vendors/",
                 self.admin_view(admin_views.vendors),
                 name="governance_vendors",
@@ -172,6 +187,9 @@ class ManzilcartAdminSite(admin.AdminSite):
             )
             context["governance_open_delivery_requests"] = (
                 _open_delivery_requests_cached(request)
+            )
+            context["governance_auction_messages"] = (
+                _auction_messages_cached(request)
             )
         return context
 
@@ -378,5 +396,29 @@ def _open_delivery_requests_cached(request):
             status=DeliveryRequest.Status.DELIVERED
         ).count()
         cache.set(OPEN_DELIVERY_REQUESTS_CACHE_KEY, value, 30)
+    assert request is not None  # keep the signature honest
+    return value
+
+
+def _auction_messages_cached(request):
+    """Unread buyer messages on ManzilCart-owned auctions, for the nav badge."""
+    from django.core.cache import cache
+    from django.db.models import F, Q
+
+    key = "governance:auction_messages"
+    value = cache.get(key)
+    if value is None:
+        from conversations.models import Message
+
+        value = (
+            Message.objects.filter(
+                conversation__auction__isnull=False,
+                conversation__seller__is_platform_account=True,
+                read_at__isnull=True,
+            )
+            .filter(~Q(sender_id=F("conversation__seller_id")))
+            .count()
+        )
+        cache.set(key, value, 30)
     assert request is not None  # keep the signature honest
     return value

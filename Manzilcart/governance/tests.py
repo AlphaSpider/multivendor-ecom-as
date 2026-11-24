@@ -15,6 +15,7 @@ from auctions import services as auction_services
 from conversations.selectors import unread_total_for
 from conversations.services import start_conversation
 from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -23,9 +24,11 @@ from django.utils import timezone
 from PIL import Image as PILImage
 
 from accounts.models import User
-from auctions.models import Auction, AuctionEvent, Bid
+from auctions.models import Auction, AuctionApplication, AuctionEvent, Bid
 from catalog.models import Category, Listing, ListingImage, WishlistItem
+from conversations import services as conversation_services
 from core.exceptions import PermissionDeniedError, StateTransitionError
+from core.team import get_team_account
 from deals.models import DeliveryRequest
 from governance import services
 from governance.models import ListingChatMessage, ListingChatThread
@@ -124,6 +127,59 @@ class ChatThreadTests(GovernanceBase):
         self.assertFalse(
             ListingChatThread.objects.filter(object_id=self.auction.pk).exists()
         )
+
+    def _team_owned_application_auction(self):
+        auction = Auction.objects.create(
+            seller=get_team_account(),
+            title="Consigned sideboard",
+            description="A teak sideboard with minor wear.",
+            category=self.category,
+            condition=Auction.Condition.GOOD,
+            emirate=self.emirate,
+            service_area=self.area,
+            start_at=timezone.now(),
+            end_at=timezone.now() + timedelta(days=2),
+            reserve_price=Decimal("150.00"),
+            moderation_status=Auction.ModerationStatus.PENDING,
+        )
+        application = AuctionApplication.objects.create(
+            applicant=self.seller,
+            title=auction.title,
+            description=auction.description,
+            category=self.category,
+            condition=auction.condition,
+            emirate=self.emirate,
+            service_area=self.area,
+            proposed_starting_bid=Decimal("150.00"),
+            status=AuctionApplication.Status.SUBMITTED,
+            submitted_at=timezone.now(),
+            auction=auction,
+        )
+        return application, auction
+
+    def test_auction_thread_targets_the_applicant_not_the_team(self):
+        _application, auction = self._team_owned_application_auction()
+
+        thread = services.get_thread(auction)
+
+        self.assertEqual(thread.customer, self.seller)
+        services.create_message(
+            thread, sender=self.staff, message="Please add a photo of the back."
+        )
+        self.assertEqual(thread.unread_messages_for_customer(), 1)
+
+    def test_thread_wrongly_created_for_the_team_is_handed_to_the_applicant(self):
+        _application, auction = self._team_owned_application_auction()
+        ListingChatThread.objects.create(
+            content_type=ContentType.objects.get_for_model(Auction),
+            object_id=auction.pk,
+            customer=get_team_account(),
+        )
+
+        thread = services.get_thread(auction)
+
+        self.assertEqual(thread.customer, self.seller)
+        self.assertEqual(thread.messages.count(), 0)
 
 
 class ModerationDecisionTests(GovernanceBase):
@@ -234,6 +290,95 @@ class AdminEndpointTests(GovernanceBase):
         self.client.force_login(self.seller)
         url = reverse("admin:governance_chat_send_listing", args=[self.listing.pk])
         response = self.client.post(url, {"message": "hax"})
+        self.assertIn(response.status_code, (302, 403))
+
+
+class AuctionMessageInboxTests(GovernanceBase):
+    """Staff reply to buyers about auctions owned by the ManzilCart account."""
+
+    def _team_auction(self, **overrides):
+        data = {
+            "seller": get_team_account(),
+            "title": "ManzilCart-owned console",
+            "description": "An auction run by the marketplace team.",
+            "category": self.category,
+            "condition": Auction.Condition.GOOD,
+            "emirate": self.emirate,
+            "service_area": self.area,
+            "start_at": timezone.now() - timedelta(hours=1),
+            "end_at": timezone.now() + timedelta(hours=23),
+            "reserve_price": Decimal("100.00"),
+            "status": Auction.Status.LIVE,
+            "moderation_status": Auction.ModerationStatus.APPROVED,
+        }
+        data.update(overrides)
+        return Auction.objects.create(**data)
+
+    def setUp(self):
+        self.team = get_team_account()
+        self.team_auction = self._team_auction()
+        self.team_conversation = start_conversation(
+            auction=self.team_auction, buyer=self.buyer
+        )
+        self.buyer_message, _created = conversation_services.send_message(
+            self.team_conversation,
+            sender=self.buyer,
+            body="Can I collect on Friday?",
+        )
+        self.member_conversation = start_conversation(
+            auction=self.auction, buyer=self.buyer
+        )
+        self.client.force_login(self.staff)
+
+    def test_inbox_lists_only_auctions_owned_by_manzilcart(self):
+        response = self.client.get(reverse("admin:governance_auction_messages"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.team_auction.title)
+        self.assertNotContains(response, self.auction.title)
+        self.assertContains(response, self.buyer.display_name)
+
+    def test_opening_marks_the_buyer_message_read(self):
+        response = self.client.get(
+            reverse(
+                "admin:governance_auction_message",
+                args=[self.team_conversation.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.buyer_message.refresh_from_db()
+        self.assertIsNotNone(self.buyer_message.read_at)
+
+    def test_staff_reply_is_sent_from_the_manzilcart_account(self):
+        url = reverse(
+            "admin:governance_auction_message", args=[self.team_conversation.pk]
+        )
+
+        response = self.client.post(url, {"body": "Friday works — see you then."})
+
+        self.assertEqual(response.status_code, 302)
+        reply = self.team_conversation.messages.order_by("-id").first()
+        self.assertEqual(reply.sender, self.team)
+        self.assertEqual(reply.body, "Friday works — see you then.")
+        # The buyer now has one unread message from ManzilCart.
+        self.assertEqual(unread_total_for(self.buyer), 1)
+
+    def test_member_owned_auction_thread_is_not_exposed(self):
+        response = self.client.get(
+            reverse(
+                "admin:governance_auction_message",
+                args=[self.member_conversation.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_member_cannot_open_the_inbox(self):
+        self.client.force_login(self.buyer)
+
+        response = self.client.get(reverse("admin:governance_auction_messages"))
+
         self.assertIn(response.status_code, (302, 403))
 
 
@@ -513,6 +658,7 @@ class GovernancePagesTests(GovernanceBase):
             "admin:governance_dashboard",
             "admin:governance_moderation_inbox",
             "admin:governance_bid_monitor",
+            "admin:governance_auction_messages",
             "admin:governance_vendors",
             "admin:governance_financials",
             "admin:governance_delivery_requests",

@@ -279,7 +279,11 @@
               This listing is not open for offers right now. Chat with the seller.
             {% endif %}
           {% else %}
-            Chat directly with the seller about this auction.
+            {% if conversation.seller.is_platform_account %}
+              Chat directly with ManzilCart about this auction.
+            {% else %}
+              Chat directly with the seller about this auction.
+            {% endif %}
           {% endif %}
         </span>
       </div>

@@ -53,15 +53,22 @@
         <h2>Item</h2>
         {% if not form.seller.is_hidden %}
           <div class="gov-field">
-            <label for="{{ form.seller.id_for_label }}">Seller</label>
+            <label for="{{ form.seller.id_for_label }}">Owner</label>
             {{ form.seller }}{{ form.seller.errors }}
           </div>
         {% else %}
           <p class="gov-static-line">
-            <strong>Seller</strong>
-            {% if application %}{{ application.applicant }} <span class="gov-meta">{{ application.applicant.phone }}</span>
-            {% else %}{{ auction.seller }} <span class="gov-meta">{{ auction.seller.phone }}</span>{% endif %}
+            <strong>Owner</strong>
+            {% if auction_owner %}{{ auction_owner }}{% elif application %}{{ application.applicant }}{% endif %}
+            <span class="gov-meta">ManzilCart runs auctions on its own account.</span>
           </p>
+          {% if application %}
+            <p class="gov-static-line">
+              <strong>Applicant</strong>
+              {{ application.applicant }}
+              <span class="gov-meta">{{ application.applicant.phone }}</span>
+            </p>
+          {% endif %}
         {% endif %}
         {% if not form.emirate.is_hidden %}
           <div class="gov-field">

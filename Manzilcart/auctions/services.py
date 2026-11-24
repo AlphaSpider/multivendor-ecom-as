@@ -37,6 +37,7 @@ from core.audit import record_audit
 from core.exceptions import PermissionDeniedError, StateTransitionError
 from core.images import sanitise_image, validate_image_upload
 from core.models import AuditEvent
+from core.team import get_team_account
 from deals.services import create_awarded_deal
 from locations.validation import validate_emirate_service_area
 from notifications.models import Notification
@@ -170,6 +171,49 @@ def _notify_application(
         )
     except Exception:  # noqa: BLE001 - notifications must never undo a workflow step
         logger.exception("Could not queue %s for application %s", kind, application.pk)
+
+
+def _auction_applicant(auction: Auction):
+    """The member who handed the item over, when this auction came from an application."""
+    application = getattr(auction, "application", None)
+    return application.applicant if application is not None else None
+
+
+def _notify_auction_parties(
+    *,
+    auction: Auction,
+    kind,
+    subject: str,
+    owner_body: str,
+    applicant_body: str | None = None,
+    key: str,
+) -> None:
+    """
+    Notify the current owner and, separately, the applicant who consigned the item.
+
+    The owner is the ManzilCart account for every new auction, so operations still
+    receive the operational message while the original member keeps getting the
+    outcome updates they were promised when they applied.
+    """
+    _notify_user(
+        user=auction.seller,
+        kind=kind,
+        subject=subject,
+        body=owner_body,
+        auction=auction,
+        key=key,
+    )
+    applicant = _auction_applicant(auction)
+    if applicant is None or applicant.pk == auction.seller_id:
+        return
+    _notify_user(
+        user=applicant,
+        kind=kind,
+        subject=subject,
+        body=applicant_body or owner_body,
+        auction=auction,
+        key=f"{key}:applicant",
+    )
 
 
 def _validate_preferred_schedule(start_at, end_at) -> tuple:
@@ -338,7 +382,7 @@ def _send_selection_invite(selection: AuctionSelection) -> None:
         f"{_selection_link(selection)}\n"
         "If you do not respond by the deadline, the auction is offered to the next "
         "highest bidder. This is not a payment request; payment is arranged directly "
-        "with the seller."
+        "with ManzilCart."
     )
     _notify_user(
         user=selection.bidder,
@@ -685,16 +729,22 @@ def approve_auction(auction: Auction, *, reviewer, request=None) -> Auction:
         metadata={"previous_status": previous},
         request=request,
     )
-    _notify_user(
-        user=locked.seller,
+    _notify_auction_parties(
+        auction=locked,
         kind=Notification.Kind.AUCTION_OUTCOME,
         subject=f"Auction approved — {locked.reference}",
-        body=(
-            f"Your auction “{locked.title}” ({locked.reference}) has been approved. "
+        owner_body=(
+            f"Auction “{locked.title}” ({locked.reference}) has been approved. "
             f"It opens on {locked.start_at:%d %b %Y %H:%M} and closes on "
             f"{locked.end_at:%d %b %Y %H:%M}."
         ),
-        auction=locked,
+        applicant_body=(
+            f"Good news: “{locked.title}” is now listed as a ManzilCart auction "
+            f"({locked.reference}). Bidding runs from "
+            f"{locked.start_at:%d %b %Y %H:%M} to "
+            f"{locked.end_at:%d %b %Y %H:%M}. ManzilCart handles the sale and "
+            "handover; we will let you know the outcome."
+        ),
         key=f"auction:{locked.pk}:moderation:approved",
     )
     return locked
@@ -739,16 +789,20 @@ def reject_auction(auction: Auction, *, reviewer, reason: str, request=None) -> 
         metadata={"reason": reason, "previous_status": previous},
         request=request,
     )
-    _notify_user(
-        user=locked.seller,
+    _notify_auction_parties(
+        auction=locked,
         kind=Notification.Kind.AUCTION_OUTCOME,
         subject=f"Auction needs changes — {locked.reference}",
-        body=(
-            f"Your auction “{locked.title}” ({locked.reference}) was not approved.\n"
+        owner_body=(
+            f"Auction “{locked.title}” ({locked.reference}) was not approved.\n"
             f"Reason: {reason}\n"
-            "Edit the auction from My auctions and submit it again."
+            "Edit the auction in the back office and publish it again."
         ),
-        auction=locked,
+        applicant_body=(
+            f"We could not list “{locked.title}” as an auction.\n"
+            f"Reason: {reason}\n"
+            "Our team will contact you about the next steps."
+        ),
         key=f"auction:{locked.pk}:moderation:rejected",
     )
     return locked
@@ -1565,6 +1619,7 @@ def create_auction_from_application(
         )
 
     emirate, service_area = validate_emirate_service_area(locked.emirate, service_area)
+    owner = get_team_account()
     if locked.auction_id:
         auction = update_auction(
             locked.auction,
@@ -1581,9 +1636,12 @@ def create_auction_from_application(
             staff_publish=publish,
             request=request,
         )
+        if auction.seller_id != owner.pk:
+            Auction.objects.filter(pk=auction.pk).update(seller=owner)
+            auction.seller = owner
     else:
         auction = create_auction(
-            seller=applicant,
+            seller=owner,
             emirate=emirate,
             title=title,
             description=description,
@@ -1599,6 +1657,13 @@ def create_auction_from_application(
             request=request,
         )
         _copy_application_images(locked, auction, actor=actor)
+        _record_event(
+            auction,
+            AuctionEvent.Type.OWNERSHIP_TRANSFERRED,
+            actor=actor,
+            summary="ManzilCart owns this auction on behalf of the applicant",
+            metadata={"owner_id": owner.pk, "applicant_id": applicant.pk},
+        )
 
     now = timezone.now()
     locked.auction = auction
@@ -1743,6 +1808,11 @@ def place_bid(
         raise StateTransitionError("This auction is not available.")
     if lock.seller_id == bidder.pk:
         raise PermissionDeniedError("You cannot bid on your own auction.")
+    application = getattr(lock, "application", None)
+    if application is not None and application.applicant_id == bidder.pk:
+        raise PermissionDeniedError(
+            "You cannot bid on the item you submitted for auction."
+        )
 
     client_id = _normalise_client_id(client_bid_id)
     if client_id is not None:
@@ -1972,15 +2042,19 @@ def _award(
         metadata={"deal_id": deal.pk, "bidder_id": selection.bidder_id},
         request=request,
     )
-    _notify_user(
-        user=auction.seller,
+    _notify_auction_parties(
+        auction=auction,
         kind=Notification.Kind.AUCTION_OUTCOME,
         subject=f"Auction awarded — {auction.reference}",
-        body=(
+        owner_body=(
             f"{auction.reference} was awarded at AED {selection.bid.amount}. "
             f"Deal {deal.reference} is now accepted; coordinate handover directly."
         ),
-        auction=auction,
+        applicant_body=(
+            f"“{auction.title}” ({auction.reference}) sold at AED "
+            f"{selection.bid.amount}. Deal {deal.reference} is now accepted. "
+            "ManzilCart will coordinate handover and payment with you."
+        ),
         key=f"auction:{auction.pk}:awarded:seller",
     )
     return deal
@@ -2107,15 +2181,18 @@ def _offer_next(auction: Auction, *, actor=None) -> AuctionSelection | None:
             emirate=auction.emirate,
             summary=f"Auction {auction.reference} closed unsold",
         )
-        _notify_user(
-            user=auction.seller,
+        _notify_auction_parties(
+            auction=auction,
             kind=Notification.Kind.AUCTION_OUTCOME,
             subject=f"Auction unsold — {auction.reference}",
-            body=(
+            owner_body=(
                 f"{auction.reference} closed without a confirmed bidder. "
                 "You can create a new auction for the item."
             ),
-            auction=auction,
+            applicant_body=(
+                f"“{auction.title}” ({auction.reference}) closed without a confirmed "
+                "buyer. Our team will contact you about the next steps."
+            ),
             key=f"auction:{auction.pk}:unsold:seller",
         )
         return None
@@ -2252,7 +2329,7 @@ def close_expired_auction(auction_id: int, *, now=None) -> Auction | None:
         return auction
 
     auction.status = Auction.Status.UNSOLD
-    auction.outcome_note = "The seller did not lock a bid before the auction ended."
+    auction.outcome_note = "ManzilCart did not lock a bid before the auction ended."
     auction.save(update_fields=["status", "outcome_note", "updated_at"])
     _record_event(
         auction,
@@ -2266,15 +2343,18 @@ def close_expired_auction(auction_id: int, *, now=None) -> Auction | None:
         emirate=auction.emirate,
         summary=f"Auction {auction.reference} closed unsold",
     )
-    _notify_user(
-        user=auction.seller,
+    _notify_auction_parties(
+        auction=auction,
         kind=Notification.Kind.AUCTION_OUTCOME,
         subject=f"Auction ended unsold — {auction.reference}",
-        body=(
+        owner_body=(
             f"{auction.reference} ended without a locked bid. You can create a new "
             "auction for the item."
         ),
-        auction=auction,
+        applicant_body=(
+            f"“{auction.title}” ({auction.reference}) ended without a locked bid. "
+            "Our team will contact you about relisting it."
+        ),
         key=f"auction:{auction.pk}:unsold:seller",
     )
     return auction

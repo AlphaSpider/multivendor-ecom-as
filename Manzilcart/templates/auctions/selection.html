@@ -32,14 +32,14 @@
     <div class="panel">
       <h2>Confirm your bid</h2>
       <p>
-        The seller locked your bid. If you confirm before
+        ManzilCart locked your bid. If you confirm before
         <strong>{{ selection.confirmation_deadline|date:"j M Y, H:i" }}</strong>,
         an accepted deal is created at <strong>AED {{ bid.amount|floatformat:0|intcomma }}</strong>
         — your own bid amount.
       </p>
       <p class="muted small">
         This is not a payment request. ManzilCart does not process or hold the purchase
-        price. You and the seller arrange payment and handover directly.
+        price. You and ManzilCart arrange payment and handover directly.
       </p>
       <p class="muted small">
         If you decline or do not respond in time, the auction is offered to the next
@@ -70,7 +70,7 @@
       <h2>Accepted deal</h2>
       {% if deal %}
         <p>Deal {{ deal.reference }} · AED {{ deal.agreed_price|floatformat:0|intcomma }}</p>
-        <p class="muted small">Arrange payment and handover directly with the seller.</p>
+        <p class="muted small">Arrange payment and handover directly with ManzilCart.</p>
         <a class="btn btn-primary" href="{% url 'deals:detail' pk=deal.pk %}">Open the deal</a>
       {% else %}
         <p class="muted">The deal is being finalised.</p>

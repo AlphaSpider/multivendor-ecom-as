@@ -372,7 +372,7 @@ class MemberRegistrationTests(AccountTestBase):
 
                 self.assertFalse(form.is_valid())
                 self.assertIn("password1", form.errors)
-        self.assertFalse(User.objects.exists())
+        self.assertFalse(User.objects.filter(is_platform_account=False).exists())
 
     def test_register_member_normalises_and_rejects_duplicate_phone(self):
         self.register(phone="+971501234567")

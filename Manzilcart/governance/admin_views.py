@@ -32,9 +32,12 @@ from auctions import services as auction_services
 from auctions.forms import StaffAuctionForm
 from auctions.models import Auction, AuctionApplication, AuctionApplicationImage, AuctionImage, Bid
 from catalog.models import Listing
+from conversations import services as conversation_services
+from conversations.models import Conversation
 from core.exceptions import DomainError
 from core.images import validate_image_upload
 from core.models import AuditEvent
+from core.team import get_team_account
 from deals.models import Deal, DealCancellation, DeliveryRequest
 from governance import services as governance_services
 from governance.models import ListingChatMessage, ListingChatThread
@@ -519,7 +522,7 @@ def _application_form_initial(application, auction) -> dict:
     elif application is not None:
         initial.update(
             {
-                "seller": application.applicant_id,
+                "seller": get_team_account().pk,
                 "title": application.title,
                 "description": application.description,
                 "category": application.category_id,
@@ -640,11 +643,7 @@ def staff_auction_form(request, application_id=None, auction_id=None):
         else None
     )
     fixed_seller = (
-        application.applicant
-        if application is not None
-        else auction.seller
-        if auction is not None
-        else None
+        auction.seller if auction is not None else get_team_account()
     )
     initial = _application_form_initial(application, auction)
 
@@ -793,7 +792,7 @@ def staff_auction_form(request, application_id=None, auction_id=None):
                                 }
                             )
                         auction = auction_services.create_auction(
-                            seller=form.cleaned_data["seller"],
+                            seller=fixed_seller,
                             emirate=form.cleaned_data["emirate"],
                             title=form.cleaned_data["title"],
                             description=form.cleaned_data["description"],
@@ -871,6 +870,7 @@ def staff_auction_form(request, application_id=None, auction_id=None):
             form=form,
             application=application,
             auction=auction,
+            auction_owner=fixed_seller,
             gallery_images=gallery_images,
             image_source=image_source,
             min_images=settings.MIN_IMAGES_PER_LISTING,
@@ -1114,7 +1114,7 @@ def vendors(request):
         distinct=True,
     )
     vendor_list = (
-        User.objects.filter(is_active=True)
+        User.objects.filter(is_active=True, is_platform_account=False)
         .select_related("emirate")
         .annotate(
             active_listings=seller_listings,
@@ -1353,3 +1353,107 @@ def delivery_requests(request):
             can_update=request.user.has_perm("deals.change_deliveryrequest"),
         ),
     )
+
+
+# ---------------------------------------------------------------------------
+# 7. Buyer messages about ManzilCart-owned auctions
+# ---------------------------------------------------------------------------
+
+
+def _team_auction_conversations():
+    """Buyer threads whose seller is the canonical ManzilCart account."""
+    return (
+        Conversation.objects.filter(
+            auction__isnull=False,
+            seller__is_platform_account=True,
+        )
+        .select_related("auction", "auction__emirate", "buyer", "seller", "emirate")
+        .annotate(
+            message_count=Count("messages"),
+            unread_buyer_messages=Count(
+                "messages",
+                filter=Q(messages__read_at__isnull=True)
+                & ~Q(messages__sender_id=F("seller_id")),
+            ),
+        )
+        .order_by("-last_message_at", "-id")
+    )
+
+
+def auction_messages(request):
+    """Inbox for buyer questions about auctions that ManzilCart owns."""
+    _require_perm(request, "conversations.view_conversation")
+    conversations = _team_auction_conversations()
+    return render(
+        request,
+        "admin/governance/auction_messages.html",
+        _each_context(
+            request,
+            title="Auction messages",
+            conversations=conversations,
+        ),
+    )
+
+
+def auction_message(request, conversation_id: int):
+    """Read one buyer thread and reply as the ManzilCart team account."""
+    _require_perm(request, "conversations.view_conversation")
+    conversation = get_object_or_404(
+        _team_auction_conversations(),
+        pk=conversation_id,
+    )
+
+    if request.method == "POST":
+        body = (request.POST.get("body") or "").strip()
+        if not body:
+            messages.error(request, "Write a message before sending.")
+            return redirect(
+                "admin:governance_auction_message", conversation_id=conversation.pk
+            )
+        try:
+            with transaction.atomic():
+                # Replies are posted by the team account (the thread's seller),
+                # so they appear to the buyer as a reply from ManzilCart and the
+                # immutable message history keeps a single consistent author.
+                conversation_services.send_message(
+                    conversation,
+                    sender=conversation.seller,
+                    body=body,
+                    request=request,
+                )
+        except DomainError as exc:
+            messages.error(request, exc.message)
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+        except Exception as exc:  # noqa: BLE001 - surface like other admin actions
+            messages.error(request, f"Could not send the reply: {exc}")
+        else:
+            _clear_auction_messages_badge()
+            messages.success(request, "Reply sent as ManzilCart.")
+        return redirect(
+            "admin:governance_auction_message", conversation_id=conversation.pk
+        )
+
+    conversation_services.mark_conversation_read(
+        conversation, reader=conversation.seller
+    )
+    _clear_auction_messages_badge()
+    return render(
+        request,
+        "admin/governance/auction_message.html",
+        _each_context(
+            request,
+            title=f"Buyer messages — {conversation.auction.reference}",
+            conversation=conversation,
+            chat_messages=conversation.messages.select_related("sender").order_by(
+                "created_at", "id"
+            ),
+            max_message_length=settings.CHAT_MESSAGE_MAX_LENGTH,
+        ),
+    )
+
+
+def _clear_auction_messages_badge() -> None:
+    from django.core.cache import cache
+
+    cache.delete("governance:auction_messages")

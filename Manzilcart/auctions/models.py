@@ -609,6 +609,7 @@ class AuctionEvent(models.Model):
         SUBMITTED = "submitted", "Submitted for review"
         APPROVED = "approved", "Auction approved"
         REJECTED = "rejected", "Auction rejected"
+        OWNERSHIP_TRANSFERRED = "ownership_transferred", "Ownership transferred"
         STARTED = "started", "Auction opened for bids"
         BID_PLACED = "bid_placed", "Bid placed"
         BID_LOCKED = "bid_locked", "Bid locked"

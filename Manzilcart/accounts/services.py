@@ -524,7 +524,7 @@ def sign_in_with_verified_challenge(*, challenge: OTPChallenge, request) -> User
         challenge.mark_consumed()
         raise DomainError("We could not sign you in. Please start again.")
 
-    if not user.is_active:
+    if not user.is_active or user.is_platform_account:
         challenge.mark_consumed()
         raise DomainError("This account is not available. Please contact support.")
 

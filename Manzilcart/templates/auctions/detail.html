@@ -2,40 +2,24 @@
 {% load static humanize %}
 
 {% block title %}{{ auction.reference }} — {{ auction.title }} auction — ManzilCart{% endblock %}
+{% block meta_description %}{{ auction.description|truncatechars:155 }}{% endblock %}
+{% block body_class %}detail-page{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/auctions.css' %}?v=1.5">
+<link rel="stylesheet" href="{% static 'css/deals.css' %}">
+<link rel="stylesheet" href="{% static 'css/auctions.css' %}?v=1.6">
+<link rel="stylesheet" href="{% static 'css/listing_detail.css' %}?v=1.1">
 {% endblock %}
 
 {% block content %}
-<section class="container section">
+<section class="container section detail-page-container">
   <nav class="breadcrumbs" aria-label="Breadcrumb">
-    <a href="{% url 'marketplace:home' emirate_slug=emirate.slug %}" data-emirate-name>{{ emirate.name }}</a>
-    <span aria-hidden="true">/</span>
+    <a href="{% url 'marketplace:home' emirate_slug=emirate.slug %}" data-emirate-name="{{ emirate.name }}">{{ emirate.name }}</a>
+    <span aria-hidden="true" class="breadcrumb-slash">/</span>
     <a href="{% url 'auction_marketplace:list' emirate_slug=emirate.slug %}" data-i18n="nav_auctions">Auctions</a>
-    <span aria-hidden="true">/</span>
-    <span>{{ auction.reference }}</span>
+    <span aria-hidden="true" class="breadcrumb-slash breadcrumb-hide-mobile">/</span>
+    <span class="breadcrumb-current">{{ auction.reference }}</span>
   </nav>
-
-  <div class="page-heading">
-    <div>
-      <p class="eyebrow"><span data-i18n="breadcrumb_auctions">Auction</span> · {{ auction.reference }}</p>
-      <h1>{{ auction.title }}</h1>
-      <p class="muted">
-        <span data-category-name>{{ auction.category.name }}</span> ·
-        <span data-area-name>{{ auction.service_area.name }}</span>,
-        <span data-emirate-name>{{ auction.emirate.name }}</span>
-        · <span class="badge" data-condition="{{ auction.condition }}">{{ auction.get_condition_display }}</span>
-        {% if is_seller %} · <span data-i18n="auction_you_are_seller">You are the seller</span>{% endif %}
-      </p>
-    </div>
-    <div class="page-actions">
-      {% if can_edit %}
-        <a class="btn btn-quiet" href="{% url 'auction_marketplace:edit' emirate_slug=emirate.slug pk=auction.pk %}">Edit auction</a>
-      {% endif %}
-      <span class="status-pill status-auction-{{ auction.status }}">{{ auction.get_status_display }}</span>
-    </div>
-  </div>
 
   {% if not auction.is_public %}
     <div class="form-alert" role="status">
@@ -58,30 +42,30 @@
   {% endif %}
 
   {% if auction.status == "scheduled" %}
-    <div class="form-alert" role="status">
+    <div class="auction-status-alert" role="status">
       <p><strong>Bidding has not opened yet.</strong> It starts on {{ auction.start_at|date:"j M Y, H:i" }} and closes on {{ auction.end_at|date:"j M Y, H:i" }}.</p>
     </div>
   {% elif auction.status == "live" %}
-    <div class="form-alert" role="status">
+    <div class="auction-status-alert" role="status">
       <p>
         <strong>Bidding is open.</strong>
         {% if now < auction.end_at %}
           It closes on {{ auction.end_at|date:"j M Y, H:i" }}.
         {% else %}
-          The scheduled end has passed. The seller did not lock a bid in time, so this auction will close unsold.
+          The scheduled end has passed. ManzilCart did not lock a bid in time, so this auction will close unsold.
         {% endif %}
       </p>
     </div>
   {% elif auction.status == "locked" %}
-    <div class="form-alert" role="status">
+    <div class="auction-status-alert" role="status">
       <p>
         <strong>Bidding is frozen.</strong>
-        The seller locked a bid and the selected bidder has until
+        ManzilCart locked a bid and the selected bidder has until
         {{ auction.confirmation_deadline|date:"j M Y, H:i" }} to confirm or decline.
       </p>
     </div>
   {% elif auction.status == "awarded" %}
-    <div class="form-alert" role="status">
+    <div class="auction-status-alert" role="status">
       <p>
         <strong>Auction awarded.</strong>
         The winning bidder confirmed at AED {{ auction.awarded_deal.agreed_price|floatformat:0|intcomma }}.
@@ -93,279 +77,221 @@
       </p>
     </div>
   {% elif auction.status == "unsold" %}
-    <div class="form-alert" role="status">
+    <div class="auction-status-alert" role="status">
       <p><strong>Auction closed unsold.</strong> {{ auction.outcome_note|default:"No eligible bidder confirmed the auction." }}</p>
     </div>
   {% elif auction.status == "cancelled" %}
-    <div class="form-alert" role="status">
+    <div class="auction-status-alert" role="status">
       <p><strong>Auction cancelled.</strong> {{ auction.outcome_note|default:"This auction is no longer running." }}</p>
     </div>
   {% endif %}
 
-  <div class="auction-layout">
-    <div class="auction-main">
-      <div class="detail-gallery" data-product-gallery>
-        {% if images %}
-          {% with cover=cover_image|default:images.first %}
-          <div class="gallery-main-container">
-            <div class="gallery-zoom-viewport" data-zoom-viewport tabindex="0" role="region" aria-label="Product image viewer with zoom">
-              <img id="gallery-main-img"
-                   class="gallery-main-img"
-                   src="{{ cover.image.url }}"
-                   alt="{{ cover.caption|default:auction.title }}"
-                   data-main-image>
-              <div class="gallery-zoom-hint" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="11" cy="11" r="8"></circle>
-                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                  <line x1="11" y1="8" x2="11" y2="14"></line>
-                  <line x1="8" y1="11" x2="14" y2="11"></line>
-                </svg>
-                <span data-i18n="hover_to_zoom">Hover to zoom</span>
-              </div>
-              {% if images.count > 1 %}
-                <button type="button" class="gallery-arrow gallery-prev" data-gallery-prev aria-label="Previous photo">‹</button>
-                <button type="button" class="gallery-arrow gallery-next" data-gallery-next aria-label="Next photo">›</button>
-              {% endif %}
+  <div class="detail-layout">
+    <!-- Gallery Section -->
+    <div class="detail-gallery" data-product-gallery>
+      {% if images %}
+        {% with cover=cover_image|default:images.first %}
+        <div class="gallery-main-container">
+          <div class="gallery-zoom-viewport" data-zoom-viewport tabindex="0" role="region" aria-label="Auction item image viewer">
+            <img id="gallery-main-img"
+                 class="gallery-main-img"
+                 src="{{ cover.image.url }}"
+                 alt="{{ cover.caption|default:auction.title }}"
+                 data-main-image>
+            <div class="gallery-zoom-hint" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                <line x1="11" y1="8" x2="11" y2="14"></line>
+                <line x1="8" y1="11" x2="14" y2="11"></line>
+              </svg>
+              <span data-i18n="hover_to_zoom">Hover to zoom</span>
             </div>
+            {% if images.count > 1 %}
+              <button type="button" class="gallery-arrow gallery-prev" data-gallery-prev aria-label="Previous photo">‹</button>
+              <button type="button" class="gallery-arrow gallery-next" data-gallery-next aria-label="Next photo">›</button>
+              <span class="gallery-counter-pill" data-gallery-counter>1 / {{ images.count }}</span>
+            {% endif %}
           </div>
+        </div>
 
-          {% if images.count > 1 %}
-            <div class="gallery-thumbs-row" role="tablist" aria-label="Product photos">
-              {% for image in images %}
-                <button type="button"
-                        class="gallery-thumb-btn{% if forloop.first or image.pk == cover.pk %} is-active{% endif %}"
-                        data-thumb-btn
-                        data-full-src="{{ image.image.url }}"
-                        data-caption="{{ image.caption|default:auction.title }}"
-                        data-index="{{ forloop.counter0 }}"
-                        role="tab"
-                        aria-selected="{% if forloop.first or image.pk == cover.pk %}true{% else %}false{% endif %}"
-                        aria-label="View photo {{ forloop.counter }} of {{ images.count }}">
-                  <img src="{{ image.image.url }}" alt="{{ image.caption|default:auction.title }}" loading="lazy">
-                </button>
-              {% endfor %}
-            </div>
-          {% endif %}
-          {% endwith %}
-        {% else %}
-          <div class="gallery-main-container">
-            <div class="gallery-zoom-viewport gallery-empty">
-              <div class="gallery-empty-inner">
-                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="muted">
-                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                  <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                  <polyline points="21 15 16 10 5 21"></polyline>
-                </svg>
-                <span data-i18n="no_photos_yet">No photos yet</span>
-              </div>
-            </div>
-          </div>
-        {% endif %}
-      </div>
-
-      <section class="panel auction-bidding-panel">
-        <h2>Bidding</h2>
-        {% if top_bid %}
-          <p class="auction-price-large">
-            <strong>AED {{ top_bid.amount|floatformat:0|intcomma }}</strong>
-            <span class="muted small">current highest bid</span>
-          </p>
-        {% else %}
-          <p class="auction-price-large">
-            <strong>AED {{ starting_price|floatformat:0|intcomma }}</strong>
-            <span class="muted small">starting price</span>
-          </p>
-        {% endif %}
-
-        <p class="muted small">
-          {% if top_bid %}
-            Starting price:
-            <strong>AED {{ starting_price|floatformat:0|intcomma }}</strong>.
-            The next valid bid must be at least
-            <strong>AED {{ minimum_bid|floatformat:0|intcomma }}</strong>.
-            {% if not reserve_met %}No bid has met the starting price yet.{% endif %}
-          {% else %}
-            The first valid bid must be at least the starting price.
-          {% endif %}
-          Ties are decided in favour of the earliest bid.
-        </p>
-
-        {% if can_bid %}
-          <form class="auction-bid-form" method="post" action="{% url 'auction_marketplace:bid' emirate_slug=emirate.slug pk=auction.pk %}">
-            {% csrf_token %}
-            {{ bid_form.client_bid_id }}
-            <div class="auction-bid-row">
-              <div class="field">
-                <label class="field-label" for="{{ bid_form.amount.id_for_label }}">Your bid (AED)</label>
-                <input class="input" type="number" name="amount" id="{{ bid_form.amount.id_for_label }}" min="{{ minimum_bid }}" step="1" inputmode="decimal" required>
-              </div>
-              <button class="btn btn-primary" type="submit">Place bid</button>
-            </div>
-            <p class="muted small">
-              Your name is not shown to other bidders. A bid is a commitment to buy at
-              that price if the seller locks it and you confirm.
-            </p>
-          </form>
-        {% elif auction.status == "live" and auction.is_public %}
-          {% if not user.is_authenticated %}
-            <a class="btn btn-primary" href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}">Sign in to bid</a>
-            <p class="muted small">Only verified members can bid.</p>
-          {% elif is_seller %}
-            <p class="muted small">
-              You cannot bid on your own auction. The ManzilCart team locks the
-              highest eligible bid when bidding closes.
-            </p>
-          {% elif not user.is_mobile_verified %}
-            <a class="btn btn-quiet" href="{% url 'accounts:profile' %}">Verify your mobile number to bid</a>
-          {% elif viewer_bid_count >= bid_limit %}
-            <p class="muted small">You have reached the bid limit for this auction.</p>
-          {% else %}
-            <p class="muted small">Bidding is not available for your account right now.</p>
-          {% endif %}
-        {% else %}
-          <p class="muted small">Bidding is closed for this auction.</p>
-        {% endif %}
-
-        {% if can_lock %}
-          <div class="auction-lock-panel" hidden>
-            <h3>Lock the highest eligible bid</h3>
-            <p class="muted small">
-              Locking freezes bidding immediately. The bidder is asked to confirm within
-              the confirmation window. If they decline or do not respond, the auction is
-              offered to the next highest eligible bidder. Bidding is never reopened.
-            </p>
-            <p>
-              Highest eligible bid:
-              <strong>AED {{ highest_eligible.amount|floatformat:0|intcomma }}</strong>
-              from {{ highest_eligible.bidder.display_name|default:"a bidder" }}.
-            </p>
-            <form method="post" action="{% url 'auction_marketplace:lock' emirate_slug=emirate.slug pk=auction.pk %}">
-              {% csrf_token %}
-              <input type="hidden" name="bid_id" value="{{ highest_eligible.pk }}">
-              <button class="btn btn-primary" type="submit">Lock this bid</button>
-            </form>
-          </div>
-        {% elif is_seller and auction.status == "live" %}
-          <p class="muted small">There is no eligible bid to lock yet. Bids below the starting price cannot be selected.</p>
-        {% endif %}
-
-        {% if can_cancel %}
-          <form class="auction-cancel-form" method="post" action="{% url 'auction_marketplace:cancel' emirate_slug=emirate.slug pk=auction.pk %}">
-            {% csrf_token %}
-            <label class="field-label" for="cancel-reason">Cancel this auction (optional reason)</label>
-            <div class="auction-bid-row">
-              <input class="input" id="cancel-reason" type="text" name="reason" maxlength="255">
-              <button class="btn btn-quiet" type="submit">Cancel auction</button>
-            </div>
-          </form>
-        {% endif %}
-      </section>
-
-      <section class="panel auction-about-panel">
-        <h2>About this item</h2>
-        <p>{{ auction.description|linebreaksbr }}</p>
-      </section>
-
-      <section class="panel">
-        <h2>Bid history</h2>
-        {% if bids %}
-          <div class="auction-table-wrap">
-            <table class="auction-bid-table">
-              <thead>
-                <tr>
-                  <th scope="col">Bid</th>
-                  <th scope="col">Bidder</th>
-                  <th scope="col">Placed</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for bid in bids %}
-                  <tr>
-                    <td>
-                      AED {{ bid.amount|floatformat:0|intcomma }}
-                      {% if forloop.first %}<span class="badge">Highest</span>{% endif %}
-                    </td>
-                    <td>{{ bid.viewer_name }}</td>
-                    <td class="muted small">{{ bid.created_at|date:"j M Y, H:i" }}</td>
-                  </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-          <p class="muted small">
-            Bid amounts are public. Bidder identities are hidden from other bidders.
-            The seller sees who bid.
-          </p>
-        {% else %}
-          <p class="muted">No bids have been placed.</p>
-        {% endif %}
-      </section>
-
-      {% if selections %}
-        <section class="panel">
-          <h2>Confirmation rounds</h2>
-          <ol class="auction-rounds">
-            {% for selection in selections %}
-              <li>
-                <span class="auction-round-number">#{{ selection.sequence }}</span>
-                <span>
-                  <strong>
-                    {% if is_seller or is_staff_viewer %}
-                      {{ selection.bidder.display_name|default:"Member" }}
-                    {% else %}
-                      You
-                    {% endif %}
-                  </strong>
-                  at AED {{ selection.bid.amount|floatformat:0|intcomma }}
-                  <span class="status-pill status-selection-{{ selection.status }}">{{ selection.get_status_display }}</span>
-                </span>
-                <span class="muted small">
-                  Deadline {{ selection.confirmation_deadline|date:"j M Y, H:i" }}
-                  {% if selection.responded_at %} · answered {{ selection.responded_at|date:"j M Y, H:i" }}{% endif %}
-                </span>
-              </li>
+        {% if images.count > 1 %}
+          <div class="gallery-thumbs-row" role="tablist" aria-label="Auction item photos">
+            {% for image in images %}
+              <button type="button"
+                      class="gallery-thumb-btn{% if forloop.first or image.pk == cover.pk %} is-active{% endif %}"
+                      data-thumb-btn
+                      data-full-src="{{ image.image.url }}"
+                      data-caption="{{ image.caption|default:auction.title }}"
+                      data-index="{{ forloop.counter0 }}"
+                      role="tab"
+                      aria-selected="{% if forloop.first or image.pk == cover.pk %}true{% else %}false{% endif %}"
+                      aria-label="View photo {{ forloop.counter }} of {{ images.count }}">
+                <img src="{{ image.image.url }}" alt="{{ image.caption|default:auction.title }}" loading="lazy">
+              </button>
             {% endfor %}
-          </ol>
-        </section>
-      {% endif %}
-
-      {% if is_seller or is_staff_viewer %}
-        <section class="panel">
-          <h2>Auction history</h2>
-          <ol class="auction-events">
-            {% for event in events %}
-              <li>
-                <span class="auction-event-date">{{ event.created_at|date:"j M Y, H:i" }}</span>
-                <strong>{{ event.get_event_type_display }}</strong>
-                {% if event.summary %}<span class="muted">— {{ event.summary }}</span>{% endif %}
-              </li>
-            {% empty %}
-              <li class="muted">No history yet.</li>
-            {% endfor %}
-          </ol>
-        </section>
+          </div>
+        {% endif %}
+        {% endwith %}
+      {% else %}
+        <div class="gallery-main-container">
+          <div class="gallery-zoom-viewport gallery-empty">
+            <div class="gallery-empty-inner">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="muted">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+              <span data-i18n="no_photos_yet">No photos yet</span>
+            </div>
+          </div>
+        </div>
       {% endif %}
     </div>
 
-    <aside class="panel auction-sidebar">
-      <h2>{{ auction.title }}</h2>
-      <p><span class="badge" data-condition="{{ auction.condition }}">{{ auction.get_condition_display }}</span></p>
+    <!-- Bidding & item panel (positioned first after the gallery on mobile) -->
+    <aside class="detail-panel auction-bidding-panel">
+      <div class="detail-header-row">
+        <div class="detail-badges">
+          <span class="badge" data-condition="{{ auction.condition }}">{{ auction.get_condition_display }}</span>
+          <span class="status-pill status-auction-{{ auction.status }}" data-status>{{ auction.get_status_display }}</span>
+        </div>
+      </div>
 
-      <h2 data-i18n="auction_heading">Auction</h2>
-      <dl class="detail-list">
-        <div><dt data-i18n="detail_status">Status</dt><dd data-status>{{ auction.get_status_display }}</dd></div>
-        <div><dt data-i18n="detail_starts">Starts</dt><dd>{{ auction.start_at|date:"j M Y, H:i" }}</dd></div>
-        <div><dt data-i18n="detail_ends">Ends</dt><dd>{{ auction.end_at|date:"j M Y, H:i" }}</dd></div>
-        <div><dt data-i18n="detail_starting_price">Starting price</dt><dd>AED {{ starting_price|floatformat:0|intcomma }}</dd></div>
-        <div><dt data-i18n="detail_seller">Seller</dt><dd>{{ auction.seller.display_name|default:"ManzilCart member" }}</dd></div>
-        <div><dt data-i18n="detail_area">Area</dt><dd data-area-name>{{ auction.service_area.name }}</dd></div>
-      </dl>
+      <h1 class="detail-title">{{ auction.title }}</h1>
 
-      {% if user.is_authenticated and not is_seller and auction.is_public %}
+      <div class="detail-price-box">
+        {% if top_bid %}
+          <p class="detail-price">AED {{ top_bid.amount|floatformat:0|intcomma }}</p>
+          <span class="muted small">current highest bid</span>
+        {% else %}
+          <p class="detail-price">AED {{ starting_price|floatformat:0|intcomma }}</p>
+          <span class="muted small">starting price</span>
+        {% endif %}
+      </div>
+
+      <p class="muted small auction-panel-note">
+        {% if top_bid %}
+          Starting price:
+          <strong>AED {{ starting_price|floatformat:0|intcomma }}</strong>.
+          The next valid bid must be at least
+          <strong>AED {{ minimum_bid|floatformat:0|intcomma }}</strong>.
+          {% if not reserve_met %}No bid has met the starting price yet.{% endif %}
+        {% else %}
+          The first valid bid must be at least the starting price.
+        {% endif %}
+        Ties are decided in favour of the earliest bid.
+      </p>
+
+      <!-- Quick Specifications Grid -->
+      <div class="detail-specs-grid">
+        <div class="detail-spec-card">
+          <span class="detail-spec-label" data-i18n="detail_category">Category</span>
+          <span class="detail-spec-val" data-category-name="{{ auction.category.name }}">{{ auction.category.name }}</span>
+        </div>
+        <div class="detail-spec-card">
+          <span class="detail-spec-label" data-i18n="detail_area">Location</span>
+          <span class="detail-spec-val" data-area-name="{{ auction.service_area.name }}">{{ auction.service_area.name }}, {{ auction.emirate.name }}</span>
+        </div>
+        <div class="detail-spec-card">
+          <span class="detail-spec-label" data-i18n="condition_label">Condition</span>
+          <span class="detail-spec-val" data-condition="{{ auction.condition }}">{{ auction.get_condition_display }}</span>
+        </div>
+        <div class="detail-spec-card">
+          <span class="detail-spec-label" data-i18n="detail_ends">Ends</span>
+          <span class="detail-spec-val">{{ auction.end_at|date:"j M Y" }}</span>
+        </div>
+      </div>
+
+      {% if is_applicant %}
+        <div class="auction-info-callout" role="status">
+          <p>
+            <strong>ManzilCart now runs this auction.</strong> We own the listing and
+            handle bidding, buyer questions and handover. We will keep you updated on
+            the outcome.
+          </p>
+        </div>
+      {% endif %}
+
+      {% if can_bid %}
+        <form class="offer-form" method="post" action="{% url 'auction_marketplace:bid' emirate_slug=emirate.slug pk=auction.pk %}">
+          {% csrf_token %}
+          {{ bid_form.client_bid_id }}
+          <label class="field-label" for="{{ bid_form.amount.id_for_label }}">Your bid (AED)</label>
+          <div class="offer-form-row">
+            <input class="input" type="number" name="amount" id="{{ bid_form.amount.id_for_label }}" min="{{ minimum_bid }}" step="1" inputmode="decimal" placeholder="{{ minimum_bid|floatformat:0 }}" required>
+            <button class="btn btn-primary" type="submit">Place bid</button>
+          </div>
+          <p class="muted small">
+            Your name is not shown to other bidders. A bid is a commitment to buy at
+            that price if ManzilCart locks it and you confirm.
+          </p>
+        </form>
+      {% elif auction.status == "live" and auction.is_public %}
+        {% if not user.is_authenticated %}
+          <div class="contact-panel">
+            <a class="btn btn-primary btn-large detail-msg-btn" href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}">Sign in to bid</a>
+            <p class="muted small text-center">Only verified members can bid.</p>
+          </div>
+        {% elif is_seller %}
+          <p class="muted small auction-panel-note">
+            You cannot bid on your own auction. The ManzilCart team locks the
+            highest eligible bid when bidding closes.
+          </p>
+        {% elif is_applicant %}
+          <p class="muted small auction-panel-note">
+            You submitted this item for auction. ManzilCart now owns the listing and
+            runs the sale, so you cannot bid on it.
+          </p>
+        {% elif not user.is_mobile_verified %}
+          <a class="btn btn-quiet auction-msg-btn" href="{% url 'accounts:profile' %}">Verify your mobile number to bid</a>
+        {% elif viewer_bid_count >= bid_limit %}
+          <p class="muted small auction-panel-note">You have reached the bid limit for this auction.</p>
+        {% else %}
+          <p class="muted small auction-panel-note">Bidding is not available for your account right now.</p>
+        {% endif %}
+      {% else %}
+        <p class="muted small auction-panel-note">Bidding is closed for this auction.</p>
+      {% endif %}
+
+      {% if can_lock %}
+        <div class="auction-lock-panel" hidden>
+          <h3>Lock the highest eligible bid</h3>
+          <p class="muted small">
+            Locking freezes bidding immediately. The bidder is asked to confirm within
+            the confirmation window. If they decline or do not respond, the auction is
+            offered to the next highest eligible bidder. Bidding is never reopened.
+          </p>
+          <p>
+            Highest eligible bid:
+            <strong>AED {{ highest_eligible.amount|floatformat:0|intcomma }}</strong>
+            from {{ highest_eligible.bidder.display_name|default:"a bidder" }}.
+          </p>
+          <form method="post" action="{% url 'auction_marketplace:lock' emirate_slug=emirate.slug pk=auction.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="bid_id" value="{{ highest_eligible.pk }}">
+            <button class="btn btn-primary" type="submit">Lock this bid</button>
+          </form>
+        </div>
+      {% elif is_seller and auction.status == "live" %}
+        <p class="muted small auction-panel-note">There is no eligible bid to lock yet. Bids below the starting price cannot be selected.</p>
+      {% endif %}
+
+      {% if can_cancel %}
+        <form class="auction-cancel-form" method="post" action="{% url 'auction_marketplace:cancel' emirate_slug=emirate.slug pk=auction.pk %}">
+          {% csrf_token %}
+          <label class="field-label" for="cancel-reason">Cancel this auction (optional reason)</label>
+          <div class="auction-bid-row">
+            <input class="input" id="cancel-reason" type="text" name="reason" maxlength="255">
+            <button class="btn btn-quiet" type="submit">Cancel auction</button>
+          </div>
+        </form>
+      {% endif %}
+
+      {% if user.is_authenticated and not is_seller and not is_applicant and auction.is_public %}
         <form method="post" action="{% url 'conversations:start_auction' auction_id=auction.pk %}">
           {% csrf_token %}
-          <button class="btn btn-quiet btn-small" type="submit">Message the seller</button>
+          <button class="btn btn-quiet auction-msg-btn" type="submit">Message ManzilCart</button>
         </form>
       {% endif %}
 
@@ -388,12 +314,116 @@
           </p>
         </div>
       {% endif %}
+    </aside>
+
+    <!-- Description & seller section (follows the panel on mobile) -->
+    <div class="detail-description-section">
+      <div class="panel detail-description auction-about-panel">
+        <h2 data-i18n="about_piece">About this item</h2>
+        <div class="detail-description-content">
+          {{ auction.description|linebreaks }}
+        </div>
+      </div>
+
+      <div class="seller-card">
+        <span class="seller-avatar" aria-hidden="true">{{ auction.seller.short_name|slice:":1"|upper }}</span>
+        <div>
+          <div class="seller-meta-name">
+            <strong>{{ auction.seller.display_name|default:"ManzilCart" }}</strong>
+            <span class="seller-verified-tag">Verified seller</span>
+          </div>
+          <span class="muted small">ManzilCart runs this auction and handles handover.</span>
+        </div>
+      </div>
 
       <p class="safety-note">
         <strong>Stay safe.</strong> View the furniture before paying. ManzilCart does not
-        process or hold the purchase price — payment is agreed directly with the seller.
+        process or hold the purchase price — payment and handover are arranged directly
+        with ManzilCart.
       </p>
-    </aside>
+    </div>
+  </div>
+
+  <div class="auction-records">
+    <section class="panel">
+      <h2>Bid history</h2>
+      {% if bids %}
+        <div class="auction-table-wrap">
+          <table class="auction-bid-table">
+            <thead>
+              <tr>
+                <th scope="col">Bid</th>
+                <th scope="col">Bidder</th>
+                <th scope="col">Placed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for bid in bids %}
+                <tr>
+                  <td>
+                    AED {{ bid.amount|floatformat:0|intcomma }}
+                    {% if forloop.first %}<span class="badge">Highest</span>{% endif %}
+                  </td>
+                  <td>{{ bid.viewer_name }}</td>
+                  <td class="muted small">{{ bid.created_at|date:"j M Y, H:i" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="muted small">
+          Bid amounts are public. Bidder identities are hidden from other bidders.
+          ManzilCart staff see who bid.
+        </p>
+      {% else %}
+        <p class="muted">No bids have been placed.</p>
+      {% endif %}
+    </section>
+
+    {% if selections %}
+      <section class="panel">
+        <h2>Confirmation rounds</h2>
+        <ol class="auction-rounds">
+          {% for selection in selections %}
+            <li>
+              <span class="auction-round-number">#{{ selection.sequence }}</span>
+              <span>
+                <strong>
+                  {% if is_seller or is_staff_viewer %}
+                    {{ selection.bidder.display_name|default:"Member" }}
+                  {% else %}
+                    You
+                  {% endif %}
+                </strong>
+                at AED {{ selection.bid.amount|floatformat:0|intcomma }}
+                <span class="status-pill status-selection-{{ selection.status }}">{{ selection.get_status_display }}</span>
+              </span>
+              <span class="muted small">
+                Deadline {{ selection.confirmation_deadline|date:"j M Y, H:i" }}
+                {% if selection.responded_at %} · answered {{ selection.responded_at|date:"j M Y, H:i" }}{% endif %}
+              </span>
+            </li>
+          {% endfor %}
+        </ol>
+      </section>
+    {% endif %}
+
+    {% if is_seller or is_staff_viewer %}
+      <section class="panel">
+        <h2>Auction history</h2>
+        <ol class="auction-events">
+          {% for event in events %}
+            <li>
+              <span class="auction-event-date">{{ event.created_at|date:"j M Y, H:i" }}</span>
+              <strong>{{ event.get_event_type_display }}</strong>
+              {% if event.summary %}<span class="muted">— {{ event.summary }}</span>{% endif %}
+            </li>
+          {% empty %}
+            <li class="muted">No history yet.</li>
+          {% endfor %}
+        </ol>
+      </section>
+    {% endif %}
   </div>
 </section>
 {% endblock %}

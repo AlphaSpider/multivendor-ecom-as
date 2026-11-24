@@ -9,7 +9,10 @@
     <p class="gov-subtitle">
       <span class="governance-pill gov-pill-{{ auction.status }}">{{ auction.get_status_display }}</span>
       <span class="governance-pill gov-pill-{{ auction.moderation_status }}">{{ auction.get_moderation_status_display }}</span>
-      Seller: {{ auction.seller }} · Ends {{ auction.end_at|date:"j M Y H:i" }}
+      Owner: {{ auction.seller }} · Ends {{ auction.end_at|date:"j M Y H:i" }}
+      {% with application=auction.application %}
+        {% if application %} · Applicant: {{ application.applicant }}{% endif %}
+      {% endwith %}
     </p>
   </div>
   <div class="gov-page-actions">

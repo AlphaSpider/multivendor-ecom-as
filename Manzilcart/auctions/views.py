@@ -136,6 +136,12 @@ class AuctionDetailView(EmirateRequiredMixin, TemplateView):
         auction = services.refresh_auction_state(auction, now=now)
         is_authenticated = bool(getattr(user, "is_authenticated", False))
         is_seller = is_authenticated and user.pk == auction.seller_id
+        application = getattr(auction, "application", None)
+        is_applicant = bool(
+            is_authenticated
+            and application is not None
+            and application.applicant_id == user.pk
+        )
         is_staff = is_authenticated and user.is_staff
 
         bids = list(
@@ -159,6 +165,7 @@ class AuctionDetailView(EmirateRequiredMixin, TemplateView):
         can_bid = bool(
             is_authenticated
             and not is_seller
+            and not is_applicant
             and auction.is_open_for_bids
             and getattr(user, "is_mobile_verified", False)
             and viewer_bid_count < settings.AUCTION_MAX_BIDS_PER_USER
@@ -221,6 +228,7 @@ class AuctionDetailView(EmirateRequiredMixin, TemplateView):
                 "starting_price": starting_price,
                 "minimum_bid": minimum_bid,
                 "is_seller": is_seller,
+                "is_applicant": is_applicant,
                 "is_staff_viewer": is_staff,
                 "can_bid": can_bid,
                 "viewer_bid_count": viewer_bid_count,
@@ -752,7 +760,7 @@ class AuctionSelectionView(LoginRequiredMixin, View):
                 messages.success(
                     request,
                     f"Auction awarded at AED {deal.agreed_price}. "
-                    "The seller has been told to arrange handover with you.",
+                    "ManzilCart has been told to arrange handover with you.",
                 )
                 return redirect("deals:detail", pk=deal.pk)
 

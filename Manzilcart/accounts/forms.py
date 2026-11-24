@@ -39,13 +39,13 @@ def resolve_member_by_identifier(raw: str) -> User | None:
         email = _normalise_email(value)
         email_row = (
             MemberEmail.objects.select_related("user")
-            .filter(email__iexact=email)
+            .filter(email__iexact=email, user__is_platform_account=False)
             .first()
         )
         if email_row is not None:
             return email_row.user
         # Fallback for legacy rows created before MemberEmail existed.
-        matches = User.objects.filter(email__iexact=email)
+        matches = User.objects.filter(email__iexact=email, is_platform_account=False)
         if matches.count() == 1:
             return matches.first()
         return None
@@ -54,7 +54,7 @@ def resolve_member_by_identifier(raw: str) -> User | None:
         phone = normalise_phone(value).e164
     except DomainError:
         return None
-    return User.objects.filter(phone=phone).first()
+    return User.objects.filter(phone=phone, is_platform_account=False).first()
 
 
 class LoginIdentifierForm(forms.Form):

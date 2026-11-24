@@ -42,6 +42,16 @@
     </div>
   {% endif %}
 
+  {% if application.status == "listed" %}
+    <div class="form-alert" role="status">
+      <p>
+        <strong>ManzilCart now owns and runs this auction.</strong> Our team handles
+        bidding, buyer questions, payment and handover. We will let you know when there
+        is a confirmed buyer.
+      </p>
+    </div>
+  {% endif %}
+
   <div class="auction-layout">
     <div class="auction-main">
       <section class="panel">

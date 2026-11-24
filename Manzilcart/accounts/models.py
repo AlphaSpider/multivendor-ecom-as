@@ -100,6 +100,14 @@ class User(AbstractUser, TimeStampedModel):
         help_text="Optional. Used for auction and deal notifications when provided.",
     )
     phone_verified_at = models.DateTimeField(null=True, blank=True)
+    is_platform_account = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text=(
+            "System account that represents ManzilCart itself. It cannot sign in "
+            "and owns the marketplace's auction posts."
+        ),
+    )
 
     class SellerStatus(models.TextChoices):
         # Mobile verification is today's KYC gate, so existing members default
