@@ -7,7 +7,7 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/deals.css' %}">
-<link rel="stylesheet" href="{% static 'css/auctions.css' %}?v=1.8">
+<link rel="stylesheet" href="{% static 'css/auctions.css' %}?v=1.9">
 <link rel="stylesheet" href="{% static 'css/listing_detail.css' %}?v=1.1">
 {% endblock %}
 
@@ -44,17 +44,6 @@
   {% if auction.status == "scheduled" %}
     <div class="auction-status-alert" role="status">
       <p><strong>Bidding has not opened yet.</strong> It starts on {{ auction.start_at|date:"j M Y, H:i" }} and closes on {{ auction.end_at|date:"j M Y, H:i" }}.</p>
-    </div>
-  {% elif auction.status == "live" %}
-    <div class="auction-status-alert" role="status">
-      <p>
-        <strong>Bidding is open.</strong>
-        {% if now < auction.end_at %}
-          It closes on {{ auction.end_at|date:"j M Y, H:i" }}.
-        {% else %}
-          The scheduled end has passed. ManzilCart did not lock a bid in time, so this auction will close unsold.
-        {% endif %}
-      </p>
     </div>
   {% elif auction.status == "locked" %}
     <div class="auction-status-alert" role="status">
@@ -96,7 +85,7 @@
          data-progress="{{ auction_progress }}">
       <div class="auction-progress-head">
         <span class="auction-progress-label" data-progress-label>
-          {% if auction.status == "scheduled" %}Starts in{% elif auction.status == "live" %}Time remaining{% elif auction.status == "paused" %}Paused by ManzilCart{% else %}Auction ended{% endif %}
+          {% if auction.status == "scheduled" %}Starts in{% elif auction.status == "live" %}Bidding is open{% elif auction.status == "paused" %}Paused by ManzilCart{% else %}Auction ended{% endif %}
         </span>
         <span class="auction-progress-value" data-progress-value>
           {% if auction.status == "scheduled" %}{{ auction.start_at|timeuntil }}{% elif auction.status == "live" %}{{ auction.end_at|timeuntil }}{% elif auction.status == "paused" %}Bidding paused{% else %}Closed{% endif %}
@@ -112,9 +101,13 @@
         <div class="auction-progress-fill" data-progress-fill style="width: {{ auction_progress }}%"></div>
       </div>
       <p class="auction-progress-meta">
-        <span>{{ auction.start_at|date:"j M Y, H:i" }}</span>
-        <span aria-hidden="true">→</span>
-        <span>{{ auction.end_at|date:"j M Y, H:i" }}</span>
+        {% if auction.status == "live" %}
+          <span>It closes on {{ auction.end_at|date:"j M Y, H:i" }}.</span>
+        {% else %}
+          <span>{{ auction.start_at|date:"j M Y, H:i" }}</span>
+          <span aria-hidden="true">→</span>
+          <span>{{ auction.end_at|date:"j M Y, H:i" }}</span>
+        {% endif %}
       </p>
     </div>
   {% endif %}

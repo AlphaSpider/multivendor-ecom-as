@@ -1315,7 +1315,9 @@ class AuctionProgressTests(AuctionTestBase):
         self.assertLessEqual(response.context["auction_progress"], 55)
         self.assertContains(response, "data-auction-progress")
         self.assertContains(response, "data-status=\"live\"")
-        self.assertContains(response, "Time remaining")
+        self.assertContains(response, "Bidding is open")
+        self.assertContains(response, "It closes on")
+        self.assertNotContains(response, "auction-status-alert")
 
     def test_terminal_auction_progress_is_complete(self):
         auction = self.make_live()
