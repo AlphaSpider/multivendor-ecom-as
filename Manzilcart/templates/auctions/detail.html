@@ -321,7 +321,7 @@
       {% if user.is_authenticated and not is_seller and not is_applicant and auction.is_public %}
         <form method="post" action="{% url 'conversations:start_auction' auction_id=auction.pk %}">
           {% csrf_token %}
-          <button class="btn btn-quiet auction-msg-btn" type="submit">Message ManzilCart</button>
+          <button class="btn btn-primary auction-msg-btn" type="submit">Message ManzilCart</button>
         </form>
       {% endif %}
 
