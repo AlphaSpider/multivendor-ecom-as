@@ -141,9 +141,11 @@ def _bid_panel_state(auction: Auction, user) -> dict:
     )
     viewer_bid_count = auction.bids.filter(bidder=user).count()
     bid_limit = settings.AUCTION_MAX_BIDS_PER_USER
+    is_leading = bool(top_bid is not None and top_bid.bidder_id == user.pk)
     can_bid = bool(
         not is_seller
         and not is_applicant
+        and not is_leading
         and auction.is_open_for_bids
         and getattr(user, "is_mobile_verified", False)
         and viewer_bid_count < bid_limit
@@ -156,9 +158,35 @@ def _bid_panel_state(auction: Auction, user) -> dict:
         "viewer_bid_count": viewer_bid_count,
         "bid_limit": bid_limit,
         "limit_reached": viewer_bid_count >= bid_limit,
+        "is_leading": is_leading,
         "can_bid": can_bid,
         "reserve_met": services.highest_eligible_bid(auction) is not None,
     }
+
+
+def _auction_progress_percent(auction: Auction, now) -> int:
+    """Whole-percent progress through the auction's scheduled window."""
+    if auction.status == Auction.Status.SCHEDULED:
+        return 0
+    if auction.status in {
+        Auction.Status.LOCKED,
+        Auction.Status.AWARDED,
+        Auction.Status.UNSOLD,
+        Auction.Status.CANCELLED,
+    }:
+        return 100
+
+    start, end = auction.start_at, auction.end_at
+    if not start or not end or end <= start:
+        return 100 if now >= end else 0
+    if now <= start:
+        return 0
+    if now >= end:
+        return 100
+
+    elapsed = (now - start).total_seconds()
+    total = (end - start).total_seconds()
+    return max(0, min(100, int(round(elapsed / total * 100))))
 
 
 def _validate_uploads(uploaded_files) -> list[str]:
@@ -240,10 +268,14 @@ class AuctionDetailView(EmirateRequiredMixin, TemplateView):
         viewer_bid_count = (
             auction.bids.filter(bidder=user).count() if is_authenticated else 0
         )
+        is_leading = bool(
+            is_authenticated and top_bid is not None and top_bid.bidder_id == user.pk
+        )
         can_bid = bool(
             is_authenticated
             and not is_seller
             and not is_applicant
+            and not is_leading
             and auction.is_open_for_bids
             and getattr(user, "is_mobile_verified", False)
             and viewer_bid_count < settings.AUCTION_MAX_BIDS_PER_USER
@@ -290,6 +322,7 @@ class AuctionDetailView(EmirateRequiredMixin, TemplateView):
                 "is_seller": is_seller,
                 "is_applicant": is_applicant,
                 "is_staff_viewer": is_staff,
+                "is_leading": is_leading,
                 "can_bid": can_bid,
                 "viewer_bid_count": viewer_bid_count,
                 "bid_limit": settings.AUCTION_MAX_BIDS_PER_USER,
@@ -305,6 +338,7 @@ class AuctionDetailView(EmirateRequiredMixin, TemplateView):
                 "can_cancel": can_cancel,
                 "can_edit": False,
                 "reserve_met": highest_eligible is not None,
+                "auction_progress": _auction_progress_percent(auction, now),
             }
         )
         return context
@@ -683,13 +717,14 @@ class AuctionBidView(LoginRequiredMixin, EmirateRequiredMixin, View):
 
         auction.refresh_from_db()
         state = _bid_panel_state(auction, request.user)
+        top_bid = state["top_bid"]
         history_html = render_to_string(
             "auctions/partials/bid_history.html", {"bids": state["bids"]}
         )
         guidance_html = render_to_string(
             "auctions/partials/bid_guidance.html",
             {
-                "top_bid": state["top_bid"],
+                "top_bid": top_bid,
                 "starting_price": state["starting_price"],
                 "minimum_bid": state["minimum_bid"],
                 "reserve_met": state["reserve_met"],
@@ -700,11 +735,12 @@ class AuctionBidView(LoginRequiredMixin, EmirateRequiredMixin, View):
                 "ok": True,
                 "created": created,
                 "message": message,
-                "top_bid_display": _money_display(state["top_bid"].amount),
+                "top_bid_display": _money_display(top_bid.amount) if top_bid else "",
                 "minimum_bid": str(state["minimum_bid"]),
                 "minimum_bid_display": _money_display(state["minimum_bid"]),
                 "bid_count": len(state["bids"]),
                 "can_bid": state["can_bid"],
+                "is_leading": state["is_leading"],
                 "limit_reached": state["limit_reached"],
                 "history_html": history_html,
                 "guidance_html": guidance_html,

@@ -7,7 +7,7 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/deals.css' %}">
-<link rel="stylesheet" href="{% static 'css/auctions.css' %}?v=1.7">
+<link rel="stylesheet" href="{% static 'css/auctions.css' %}?v=1.8">
 <link rel="stylesheet" href="{% static 'css/listing_detail.css' %}?v=1.1">
 {% endblock %}
 
@@ -83,6 +83,39 @@
   {% elif auction.status == "cancelled" %}
     <div class="auction-status-alert" role="status">
       <p><strong>Auction cancelled.</strong> {{ auction.outcome_note|default:"This auction is no longer running." }}</p>
+    </div>
+  {% endif %}
+
+  {% if auction.status != "cancelled" %}
+    <div class="auction-progress{% if auction.status == 'paused' %} is-paused{% elif auction.status == 'scheduled' %} is-scheduled{% elif auction.status == 'live' %} is-live{% else %} is-ended{% endif %}"
+         data-auction-progress
+         data-start="{{ auction.start_at|date:'c' }}"
+         data-end="{{ auction.end_at|date:'c' }}"
+         data-now="{{ now|date:'c' }}"
+         data-status="{{ auction.status }}"
+         data-progress="{{ auction_progress }}">
+      <div class="auction-progress-head">
+        <span class="auction-progress-label" data-progress-label>
+          {% if auction.status == "scheduled" %}Starts in{% elif auction.status == "live" %}Time remaining{% elif auction.status == "paused" %}Paused by ManzilCart{% else %}Auction ended{% endif %}
+        </span>
+        <span class="auction-progress-value" data-progress-value>
+          {% if auction.status == "scheduled" %}{{ auction.start_at|timeuntil }}{% elif auction.status == "live" %}{{ auction.end_at|timeuntil }}{% elif auction.status == "paused" %}Bidding paused{% else %}Closed{% endif %}
+        </span>
+      </div>
+      <div class="auction-progress-track"
+           role="progressbar"
+           aria-label="Auction duration"
+           aria-valuemin="0"
+           aria-valuemax="100"
+           aria-valuenow="{{ auction_progress }}"
+           data-progress-track>
+        <div class="auction-progress-fill" data-progress-fill style="width: {{ auction_progress }}%"></div>
+      </div>
+      <p class="auction-progress-meta">
+        <span>{{ auction.start_at|date:"j M Y, H:i" }}</span>
+        <span aria-hidden="true">→</span>
+        <span>{{ auction.end_at|date:"j M Y, H:i" }}</span>
+      </p>
     </div>
   {% endif %}
 
@@ -211,13 +244,13 @@
             <input class="input" type="number" name="amount" id="{{ bid_form.amount.id_for_label }}" min="{{ minimum_bid }}" step="1" inputmode="decimal" placeholder="{{ minimum_bid|floatformat:0 }}" required data-bid-amount>
             <button class="btn btn-primary" type="submit" data-bid-submit>Place bid</button>
           </div>
-          <p class="auction-bid-feedback" data-bid-feedback role="status" aria-live="polite" hidden></p>
           <p class="muted small">
             Your name is not shown to other bidders. A bid is a commitment to buy at
             that price if ManzilCart locks it and you confirm.
           </p>
         </form>
-        <p class="muted small auction-panel-note" data-bid-limit-note hidden>You have reached the bid limit for this auction.</p>
+        <p class="auction-bid-feedback" data-bid-feedback role="status" aria-live="polite" hidden></p>
+        <p class="muted small auction-panel-note" data-bid-note hidden></p>
       {% elif auction.status == "live" and auction.is_public %}
         {% if not user.is_authenticated %}
           <div class="contact-panel">
@@ -233,6 +266,12 @@
           <p class="muted small auction-panel-note">
             You submitted this item for auction. ManzilCart now owns the listing and
             runs the sale, so you cannot bid on it.
+          </p>
+        {% elif is_leading %}
+          <p class="muted small auction-panel-note" data-bid-leading-note>
+            <strong>Already placed a bid — wait for a counter bid.</strong>
+            You currently hold the highest bid. You can bid again once another
+            member outbids you.
           </p>
         {% elif not user.is_mobile_verified %}
           <a class="btn btn-quiet auction-msg-btn" href="{% url 'accounts:profile' %}">Verify your mobile number to bid</a>

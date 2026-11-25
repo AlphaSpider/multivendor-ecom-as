@@ -1836,6 +1836,10 @@ def place_bid(
     highest = (
         lock.bids.filter(voided_at__isnull=True).order_by("-amount", "created_at", "id").first()
     )
+    if highest is not None and highest.bidder_id == bidder.pk:
+        raise StateTransitionError(
+            "Already placed a bid. Wait for a counter bid before bidding again."
+        )
     increment = Decimal(settings.AUCTION_MIN_BID_INCREMENT)
     starting_price = lock.starting_price
     minimum_bid = (

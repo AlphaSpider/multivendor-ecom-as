@@ -1984,12 +1984,12 @@ var uiPhrases = {
 
     var amountInput = form.querySelector("[data-bid-amount]");
     var submitBtn = form.querySelector("[data-bid-submit]");
-    var feedback = form.querySelector("[data-bid-feedback]");
+    var feedback = document.querySelector("[data-bid-feedback]");
     var priceEl = document.querySelector("[data-bid-price]");
     var priceLabel = document.querySelector("[data-bid-price-label]");
     var guidanceEl = document.querySelector("[data-bid-guidance]");
     var historyEl = document.querySelector("[data-bid-history]");
-    var limitNote = document.querySelector("[data-bid-limit-note]");
+    var note = document.querySelector("[data-bid-note]");
     var clientIdInput = form.querySelector("input[name='client_bid_id']");
     var submitting = false;
 
@@ -2039,11 +2039,13 @@ var uiPhrases = {
 
       if (!data.can_bid) {
         form.hidden = true;
-        if (limitNote) {
-          limitNote.textContent = data.limit_reached
-            ? "You have reached the bid limit for this auction."
-            : "Bidding is closed for this auction.";
-          limitNote.hidden = false;
+        if (note) {
+          note.textContent = data.is_leading
+            ? "Already placed a bid — wait for a counter bid. You currently hold the highest bid. You can bid again once another member outbids you."
+            : data.limit_reached
+              ? "You have reached the bid limit for this auction."
+              : "Bidding is closed for this auction.";
+          note.hidden = false;
         }
       }
     }
@@ -2112,5 +2114,122 @@ var uiPhrases = {
   }
 
   initAuctionBiddingAsync();
+
+  // --- Live auction duration progress --------------------------------------
+  function initAuctionProgress() {
+    var root = document.querySelector("[data-auction-progress]");
+    if (!root) return;
+
+    var track = root.querySelector("[data-progress-track]");
+    var fill = root.querySelector("[data-progress-fill]");
+    var labelEl = root.querySelector("[data-progress-label]");
+    var valueEl = root.querySelector("[data-progress-value]");
+    var status = root.getAttribute("data-status") || "";
+    var serverNow = Date.parse(root.getAttribute("data-now") || "");
+    var start = Date.parse(root.getAttribute("data-start") || "");
+    var end = Date.parse(root.getAttribute("data-end") || "");
+    var offset = isNaN(serverNow) ? 0 : serverNow - Date.now();
+    var timer = null;
+    var finished = false;
+
+    function currentMs() {
+      return Date.now() + offset;
+    }
+
+    function setProgress(percent) {
+      var value = Math.max(0, Math.min(100, Math.round(percent)));
+      if (fill) fill.style.width = value + "%";
+      if (track) track.setAttribute("aria-valuenow", String(value));
+    }
+
+    function pad(number) {
+      return number < 10 ? "0" + number : String(number);
+    }
+
+    function formatRemaining(ms) {
+      var total = Math.max(0, Math.floor(ms / 1000));
+      var days = Math.floor(total / 86400);
+      var hours = Math.floor((total % 86400) / 3600);
+      var minutes = Math.floor((total % 3600) / 60);
+      var seconds = total % 60;
+      if (days > 0) {
+        return days + "d " + pad(hours) + "h " + pad(minutes) + "m";
+      }
+      return pad(hours) + ":" + pad(minutes) + ":" + pad(seconds);
+    }
+
+    function stopTimer() {
+      if (timer) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    }
+
+    function markEnded() {
+      finished = true;
+      stopTimer();
+      setProgress(100);
+      root.classList.remove("is-live", "is-scheduled");
+      root.classList.add("is-ended");
+      if (labelEl) labelEl.textContent = "Bidding closed";
+      if (valueEl) valueEl.textContent = "00:00:00";
+
+      var form = document.querySelector("[data-bid-form]");
+      var note = document.querySelector("[data-bid-note]");
+      if (form && !form.hidden) {
+        form.hidden = true;
+        if (note) {
+          note.textContent = "Bidding has closed for this auction.";
+          note.hidden = false;
+        }
+      }
+    }
+
+    function tick() {
+      var now = currentMs();
+
+      if (status === "scheduled") {
+        setProgress(0);
+        if (isNaN(start)) return;
+        if (now < start) {
+          if (valueEl) valueEl.textContent = formatRemaining(start - now);
+          return;
+        }
+        if (!finished) {
+          finished = true;
+          stopTimer();
+          window.location.reload();
+        }
+        return;
+      }
+
+      if (status === "live") {
+        if (isNaN(start) || isNaN(end) || end <= start) return;
+        if (now >= end) {
+          markEnded();
+          return;
+        }
+        setProgress(((now - start) / (end - start)) * 100);
+        if (valueEl) valueEl.textContent = formatRemaining(end - now);
+        return;
+      }
+
+      if (status === "paused") {
+        if (valueEl) valueEl.textContent = "Bidding paused";
+        return;
+      }
+
+      setProgress(100);
+      if (labelEl) labelEl.textContent = "Auction ended";
+      if (valueEl) valueEl.textContent = "Closed";
+    }
+
+    if (status === "live" || status === "scheduled" || status === "paused") {
+      tick();
+      timer = window.setInterval(tick, 1000);
+    }
+  }
+
+  initAuctionProgress();
 })();
 

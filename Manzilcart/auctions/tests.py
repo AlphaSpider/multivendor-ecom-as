@@ -1044,6 +1044,20 @@ class BiddingTests(AuctionTestBase):
         self.assertTrue(created)
         self.assertEqual(bid.amount, Decimal("1001.00"))
 
+    def test_leading_bidder_must_wait_for_a_counter_bid(self):
+        self.place(self.auction, self.bidder_one, "1000.00")
+
+        with self.assertRaises(StateTransitionError) as ctx:
+            self.place(self.auction, self.bidder_one, "1200.00")
+        self.assertIn("Wait for a counter bid", ctx.exception.message)
+
+        # A counter bid from another member unlocks the first bidder again.
+        self.place(self.auction, self.bidder_two, "1200.00")
+        bid, created = self.place(self.auction, self.bidder_one, "1300.00")
+        self.assertTrue(created)
+        self.assertEqual(bid.amount, Decimal("1300.00"))
+        self.assertEqual(self.auction.bids.count(), 3)
+
     def test_unverified_and_anonymous_cannot_bid(self):
         with self.assertRaises(PermissionDeniedError):
             self.place(self.auction, self.unverified, "1000.00")
@@ -1156,8 +1170,9 @@ class AuctionBidAjaxTests(AuctionTestBase):
             Decimal("150.00") + Decimal(settings.AUCTION_MIN_BID_INCREMENT),
         )
         self.assertEqual(data["bid_count"], 1)
-        self.assertTrue(data["can_bid"])
-        self.assertTrue(data["next_client_bid_id"])
+        self.assertFalse(data["can_bid"])
+        self.assertTrue(data["is_leading"])
+        self.assertEqual(data["next_client_bid_id"], "")
         self.assertIn("AED 150", data["history_html"])
         self.assertIn("You", data["history_html"])
         self.assertIn("AED 151", data["guidance_html"])
@@ -1206,6 +1221,30 @@ class AuctionBidAjaxTests(AuctionTestBase):
         self.assertFalse(data["ok"])
         self.assertEqual(data["login_url"], reverse("accounts:login"))
 
+    def test_ajax_bid_while_leading_is_rejected(self):
+        self.client.force_login(self.bidder_one)
+        first = self.ajax_bid("150.00")
+        self.assertTrue(first.json()["is_leading"])
+
+        second = self.ajax_bid("170.00")
+
+        self.assertEqual(second.status_code, 400)
+        self.assertIn("Wait for a counter bid", second.json()["error"])
+        self.assertEqual(self.auction.bids.count(), 1)
+
+    def test_ajax_bid_is_allowed_again_after_a_counter_bid(self):
+        self.client.force_login(self.bidder_one)
+        self.ajax_bid("150.00")
+        self.place(self.auction, self.bidder_two, "160.00")
+
+        response = self.ajax_bid("170.00")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["created"])
+        self.assertTrue(data["is_leading"])
+        self.assertEqual(data["bid_count"], 3)
+
     def test_detail_page_exposes_in_place_bid_hooks(self):
         self.client.force_login(self.bidder_one)
 
@@ -1214,9 +1253,81 @@ class AuctionBidAjaxTests(AuctionTestBase):
         self.assertContains(response, "data-bid-form")
         self.assertContains(response, "data-bid-amount")
         self.assertContains(response, "data-bid-feedback")
+        self.assertContains(response, "data-bid-note")
         self.assertContains(response, "data-bid-history")
         self.assertContains(response, "data-bid-price")
         self.assertContains(response, "id_client_bid_id")
+
+    def test_detail_replaces_the_form_with_the_counter_bid_notice_for_the_leader(self):
+        self.place(self.auction, self.bidder_one, "150.00")
+        self.client.force_login(self.bidder_one)
+
+        response = self.client.get(self.detail_url(self.auction))
+
+        self.assertTrue(response.context["is_leading"])
+        self.assertFalse(response.context["can_bid"])
+        self.assertContains(
+            response, "Already placed a bid — wait for a counter bid."
+        )
+        self.assertNotContains(response, "data-bid-form")
+
+    def test_detail_offers_the_form_again_once_someone_else_leads(self):
+        self.place(self.auction, self.bidder_one, "150.00")
+        self.place(self.auction, self.bidder_two, "160.00")
+        self.client.force_login(self.bidder_one)
+
+        response = self.client.get(self.detail_url(self.auction))
+
+        self.assertFalse(response.context["is_leading"])
+        self.assertTrue(response.context["can_bid"])
+        self.assertContains(response, "data-bid-form")
+
+
+class AuctionProgressTests(AuctionTestBase):
+    """The detail page shows a live progress bar across the auction window."""
+
+    def test_scheduled_auction_starts_the_bar_at_zero(self):
+        auction = self.make_approved(
+            title="Scheduled progress", start_delta=timedelta(hours=1)
+        )
+
+        response = self.client.get(self.detail_url(auction))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["auction_progress"], 0)
+        self.assertContains(response, "data-auction-progress")
+        self.assertContains(response, "data-status=\"scheduled\"")
+        self.assertContains(response, 'role="progressbar"')
+        self.assertContains(response, "data-progress-fill")
+
+    def test_live_auction_progress_tracks_the_window(self):
+        auction = self.make_live()
+        Auction.objects.filter(pk=auction.pk).update(
+            start_at=timezone.now() - timedelta(hours=2),
+            end_at=timezone.now() + timedelta(hours=2),
+        )
+        auction.refresh_from_db()
+
+        response = self.client.get(self.detail_url(auction))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertGreaterEqual(response.context["auction_progress"], 45)
+        self.assertLessEqual(response.context["auction_progress"], 55)
+        self.assertContains(response, "data-auction-progress")
+        self.assertContains(response, "data-status=\"live\"")
+        self.assertContains(response, "Time remaining")
+
+    def test_terminal_auction_progress_is_complete(self):
+        auction = self.make_live()
+        Auction.objects.filter(pk=auction.pk).update(
+            status=Auction.Status.CANCELLED
+        )
+        auction.refresh_from_db()
+
+        response = self.client.get(self.detail_url(auction))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["auction_progress"], 100)
 
 
 class AwardTests(AuctionTestBase):

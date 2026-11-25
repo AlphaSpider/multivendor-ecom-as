@@ -182,6 +182,77 @@
   border-right: 3px solid var(--brand);
 }
 
+.auction-progress {
+  margin: 0 0 1.25rem;
+  padding: 0.85rem 1rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.auction-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.55rem;
+}
+
+.auction-progress-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.auction-progress-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+
+.auction-progress-track {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--sand);
+}
+
+.auction-progress-fill {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--brand), var(--brand-strong));
+  transition: width 0.6s ease;
+}
+
+.auction-progress.is-paused .auction-progress-fill,
+.auction-progress.is-ended .auction-progress-fill {
+  background: var(--muted);
+}
+
+.auction-progress-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.auction-progress-meta span[aria-hidden] {
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auction-progress-fill {
+    transition: none;
+  }
+}
+
 .auction-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(250px, 330px);
