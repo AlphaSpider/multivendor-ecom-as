@@ -17,6 +17,13 @@ _SORT_CHOICES = [
     ("price_high", "Price: high to low"),
     ("oldest", "Oldest first"),
 ]
+_PRICE_RANGE_CHOICES = [
+    ("", "Select"),
+    ("0-500", "Under AED 500"),
+    ("500-1500", "AED 500 – 1,500"),
+    ("1500-4000", "AED 1,500 – 4,000"),
+    ("4000-", "AED 4,000+"),
+]
 
 
 class MultipleImageInput(forms.ClearableFileInput):
@@ -144,13 +151,21 @@ class ListingSearchForm(forms.Form):
 
     q = forms.CharField(required=False, max_length=120, widget=forms.TextInput(attrs={"class": "input", "type": "search"}))
     category = forms.SlugField(required=False, max_length=96, widget=forms.HiddenInput())
+    area = forms.SlugField(required=False, max_length=96)
     condition = forms.ChoiceField(required=False, choices=_CONDITION_CHOICES)
+    price = forms.ChoiceField(required=False, choices=_PRICE_RANGE_CHOICES)
     min_price = forms.DecimalField(required=False, min_value=Decimal("0"), max_digits=10, decimal_places=2)
     max_price = forms.DecimalField(required=False, min_value=Decimal("0"), max_digits=10, decimal_places=2)
     sort = forms.ChoiceField(required=False, choices=_SORT_CHOICES, initial="newest")
 
     def clean(self):
         cleaned = super().clean()
+        price = cleaned.get("price")
+        if price:
+            minimum, _separator, maximum = price.partition("-")
+            cleaned["min_price"] = Decimal(minimum) if minimum else None
+            cleaned["max_price"] = Decimal(maximum) if maximum else None
+
         min_price = cleaned.get("min_price")
         max_price = cleaned.get("max_price")
         if min_price is not None and max_price is not None and min_price > max_price:

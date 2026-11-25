@@ -14,6 +14,7 @@ Visibility rules are enforced here, server side:
 from __future__ import annotations
 
 import logging
+from decimal import Decimal
 
 from django.conf import settings
 from django.contrib import messages
@@ -49,6 +50,7 @@ from core.exceptions import DomainError, PermissionDeniedError, StateTransitionE
 from deals import services as deal_services
 from deals.selectors import delivery_request_for
 from locations.mixins import EmirateRequiredMixin
+from locations.selectors import active_service_area_for_slug, service_areas_for_emirate
 
 logger = logging.getLogger("manzilcart.catalog.views")
 
@@ -125,6 +127,23 @@ class SearchSuggestionsView(EmirateRequiredMixin, View):
         return JsonResponse({"suggestions": suggestions})
 
 
+_PRICE_RANGE_BY_BOUNDS = {
+    (Decimal("0"), Decimal("500")): "0-500",
+    (Decimal("500"), Decimal("1500")): "500-1500",
+    (Decimal("1500"), Decimal("4000")): "1500-4000",
+    (Decimal("4000"), None): "4000-",
+    # The modal's "AED 4,000+" quick preset caps the slider at 10,000.
+    (Decimal("4000"), Decimal("10000")): "4000-",
+}
+
+
+def _selected_price_range(min_price, max_price) -> str:
+    """Map an active min/max pair back to the quick price dropdown value."""
+    if min_price is None and max_price is None:
+        return ""
+    return _PRICE_RANGE_BY_BOUNDS.get((min_price, max_price), "")
+
+
 class ListingListView(EmirateRequiredMixin, TemplateView):
     """Emirate-scoped browse, search, filter and pagination."""
 
@@ -138,11 +157,13 @@ class ListingListView(EmirateRequiredMixin, TemplateView):
 
         data = form.cleaned_data if form.is_valid() else {}
         category = category_by_slug(data.get("category"))
+        area = active_service_area_for_slug(self.emirate, data.get("area"))
 
         queryset = search_listings(
             emirate=self.emirate,
             query=data.get("q", ""),
             category=category,
+            area=area.slug if area else "",
             condition=data.get("condition", ""),
             min_price=data.get("min_price"),
             max_price=data.get("max_price"),
@@ -159,7 +180,13 @@ class ListingListView(EmirateRequiredMixin, TemplateView):
             + (1 if data.get("condition") else 0)
             + (1 if data.get("min_price") is not None or data.get("max_price") is not None else 0)
         )
-        active_filter_count = modal_filter_count + (1 if data.get("q") else 0)
+        active_filter_count = (
+            modal_filter_count
+            + (1 if data.get("q") else 0)
+            + (1 if area else 0)
+        )
+        min_price = data.get("min_price")
+        max_price = data.get("max_price")
 
         context.update(
             {
@@ -176,16 +203,23 @@ class ListingListView(EmirateRequiredMixin, TemplateView):
                     initial={
                         "q": data.get("q", ""),
                         "category": category.slug if category else "",
+                        "area": area.slug if area else "",
                         "condition": data.get("condition", ""),
-                        "min_price": data.get("min_price"),
-                        "max_price": data.get("max_price"),
+                        "min_price": min_price,
+                        "max_price": max_price,
                         "sort": data.get("sort") or "newest",
                     }
                 ),
                 "selected_category": category,
+                "selected_area": area,
+                "service_areas": service_areas_for_emirate(self.emirate),
                 "categories": categories,
                 "conditions": Listing.Condition.choices,
                 "sort_choices": ListingSearchForm().fields["sort"].choices,
+                "price_choices": ListingSearchForm().fields["price"].choices,
+                "selected_price": _selected_price_range(min_price, max_price),
+                "filter_min_price": min_price,
+                "filter_max_price": max_price,
                 "query": data.get("q", ""),
             }
         )

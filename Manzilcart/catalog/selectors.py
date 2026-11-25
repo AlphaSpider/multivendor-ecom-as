@@ -56,6 +56,7 @@ def search_listings(
     emirate,
     query: str = "",
     category: Category | None = None,
+    area: str = "",
     condition: str = "",
     min_price=None,
     max_price=None,
@@ -81,6 +82,9 @@ def search_listings(
         queryset = queryset.filter(
             Q(category=category) | Q(category__parent=category)
         )
+
+    if area:
+        queryset = queryset.filter(service_area__slug=area)
 
     if condition:
         queryset = queryset.filter(condition=condition)

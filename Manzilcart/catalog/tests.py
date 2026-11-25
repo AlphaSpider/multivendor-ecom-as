@@ -485,6 +485,94 @@ class CatalogTestCase(TestCase):
         self.assertEqual(response.json()["suggestions"], [])
 
 
+class ListingBrowseFilterTests(CatalogTestCase):
+    """The inline filter bar's area, price and preservation behaviour."""
+
+    def _other_area(self):
+        return (
+            ServiceArea.objects.filter(emirate=self.abu_dhabi, is_active=True)
+            .exclude(pk=self.ad_area.pk)
+            .first()
+        )
+
+    def _create_other_listing(self):
+        area = self._other_area()
+        now = timezone.now()
+        return Listing.objects.create(
+            seller=self.seller,
+            title="Second area floor lamp",
+            slug="second-area-floor-lamp",
+            description="A lamp in another Abu Dhabi neighborhood.",
+            category=self.category,
+            condition=Listing.Condition.GOOD,
+            asking_price=Decimal("2000.00"),
+            emirate=self.abu_dhabi,
+            service_area=area,
+            status=Listing.Status.APPROVED,
+            submitted_at=now,
+            approved_at=now,
+            published_at=now,
+        )
+
+    def _browse(self, **params):
+        return self.client.get(
+            reverse("catalog:listing_list", kwargs={"emirate_slug": "abu-dhabi"}),
+            params,
+        )
+
+    def test_area_filter_narrows_results_to_that_neighborhood(self):
+        other = self._create_other_listing()
+        response = self._browse(area=other.service_area.slug)
+
+        self.assertContains(response, other.title)
+        self.assertNotContains(response, self.listing.title)
+        self.assertEqual(response.context["selected_area"], other.service_area)
+
+    def test_price_preset_filters_by_its_range(self):
+        other = self._create_other_listing()
+        response = self._browse(price="0-500")
+
+        self.assertContains(response, self.listing.title)
+        self.assertNotContains(response, other.title)
+        self.assertEqual(response.context["selected_price"], "0-500")
+        self.assertEqual(response.context["filter_min_price"], Decimal("0"))
+        self.assertEqual(response.context["filter_max_price"], Decimal("500"))
+
+    def test_open_ended_price_preset_has_no_upper_bound(self):
+        response = self._browse(price="4000-")
+
+        self.assertEqual(response.context["filter_min_price"], Decimal("4000"))
+        self.assertIsNone(response.context["filter_max_price"])
+        self.assertEqual(response.context["selected_price"], "4000-")
+
+    def test_inline_bar_renders_all_controls_directly_on_the_page(self):
+        other = self._create_other_listing()
+        response = self._browse(area=other.service_area.slug, price="0-500")
+
+        self.assertContains(response, 'class="inline-filter-bar"')
+        self.assertContains(response, "data-city-switcher")
+        self.assertContains(response, 'id="bar-area"')
+        self.assertContains(response, 'id="bar-price"')
+        self.assertContains(response, "data-filter-open")
+        self.assertContains(response, "1 filter selected")
+
+    def test_city_option_links_to_other_emirate_and_keeps_filters(self):
+        other = self._create_other_listing()
+        response = self._browse(area=other.service_area.slug, price="0-500")
+
+        self.assertContains(response, "/ras-al-khaimah/listings/")
+        self.assertContains(response, f"area={other.service_area.slug}")
+
+    def test_modal_form_preserves_the_chosen_area(self):
+        other = self._create_other_listing()
+        response = self._browse(area=other.service_area.slug)
+
+        self.assertContains(
+            response,
+            f'<input type="hidden" name="area" value="{other.service_area.slug}">',
+        )
+
+
 class ListingPhotoMinimumTests(CatalogTestCase):
     """The create form requires ``MIN_IMAGES_PER_LISTING`` photos, like auctions."""
 

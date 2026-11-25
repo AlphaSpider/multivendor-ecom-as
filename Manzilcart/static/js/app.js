@@ -1110,6 +1110,17 @@ var uiPhrases = {
     });
   });
 
+  // --- Inline filter bar: city dropdown swaps the marketplace --------------
+  document.querySelectorAll("[data-city-switcher]").forEach(function (select) {
+    select.addEventListener("change", function () {
+      var option = select.options[select.selectedIndex];
+      var href = option && option.getAttribute("data-href");
+      if (href) {
+        window.location.assign(href);
+      }
+    });
+  });
+
   // --- Category suggestions under marketplace search boxes ----------------
   var suggestionSeq = 0;
 
@@ -1167,7 +1178,7 @@ var uiPhrases = {
 
     function positionPanel() {
       if (panel.hidden) return;
-      var rect = form.getBoundingClientRect();
+      var rect = input.getBoundingClientRect();
       var gap = 8;
       var panelHeight = panel.offsetHeight;
       var top = rect.bottom + gap;
