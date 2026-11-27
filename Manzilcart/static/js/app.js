@@ -231,6 +231,7 @@ var uiPhrases = {
   "Pre-owned pieces from sellers across the emirate. Every listing is reviewed before it goes live.": "قطع مستعملة من بائعين في جميع أنحاء الإمارة. يتم فحص كل إعلان قبل نشره.",
   "Search furniture": "ابحث عن أثاث",
   "Search sofas, desks, beds…": "ابحث عن كنب، مكاتب، أسرة…",
+  "search anything": "ابحث عن أي شيء",
   "Search": "بحث",
   "Browse by category": "تصفح حسب الفئة",
   "Find the piece that finishes the room.": "اعثر على القطعة المثالية لغرفتك.",
@@ -1381,24 +1382,152 @@ var uiPhrases = {
     tick();
   }
 
-  // --- Listing image preview ---------------------------------------------
+  // --- Listing/auction image previews (multi-select + one-by-one) --------
   document.querySelectorAll("input[type=file][data-image-input]").forEach(function (input) {
-    input.addEventListener("change", function () {
-      var preview = document.querySelector(input.getAttribute("data-preview-target"));
-      if (!preview || !input.files || !input.files[0]) {
-        return;
-      }
-      var reader = new FileReader();
-      reader.onload = function (event) {
-        preview.innerHTML = "";
+    var preview = document.querySelector(input.getAttribute("data-preview-target"));
+    if (!preview) return;
+
+    var grid = preview.querySelector("[data-preview-grid]");
+    if (!grid) {
+      grid = document.createElement("div");
+      grid.className = "image-preview-grid";
+      grid.setAttribute("data-preview-grid", "");
+      preview.appendChild(grid);
+    }
+
+    var countEl = preview.querySelector("[data-preview-count]");
+    var statusEl = preview.querySelector("[data-preview-status]");
+    var maxImages = parseInt(input.getAttribute("data-max-images"), 10) || 0;
+    var existingCount = parseInt(input.getAttribute("data-existing-count"), 10) || 0;
+    var supportsDataTransfer = typeof DataTransfer !== "undefined";
+    var selected = [];
+
+    function setStatus(message) {
+      if (!statusEl) return;
+      statusEl.textContent = message || "";
+      statusEl.hidden = !message;
+      statusEl.classList.toggle("is-error", Boolean(message));
+    }
+
+    function syncInput() {
+      if (!supportsDataTransfer) return;
+      var transfer = new DataTransfer();
+      selected.forEach(function (item) {
+        transfer.items.add(item.file);
+      });
+      input.files = transfer.files;
+    }
+
+    function clearSelection() {
+      selected.forEach(function (item) {
+        URL.revokeObjectURL(item.url);
+      });
+      selected = [];
+      syncInput();
+      render();
+    }
+
+    function render() {
+      grid.innerHTML = "";
+      selected.forEach(function (item, index) {
+        var figure = document.createElement("figure");
+        figure.className = "image-preview-item";
+        figure.title = item.file.name;
+
         var img = document.createElement("img");
-        img.src = event.target.result;
-        img.alt = "Selected image preview";
-        preview.appendChild(img);
-        preview.hidden = false;
-      };
-      reader.readAsDataURL(input.files[0]);
+        img.src = item.url;
+        img.alt = item.file.name;
+        img.loading = "lazy";
+        figure.appendChild(img);
+
+        if (supportsDataTransfer) {
+          var remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "image-preview-remove";
+          remove.setAttribute("aria-label", "Remove " + item.file.name);
+          remove.innerHTML = "&times;";
+          remove.addEventListener("click", function () {
+            URL.revokeObjectURL(item.url);
+            selected.splice(index, 1);
+            syncInput();
+            render();
+            setStatus("");
+          });
+          figure.appendChild(remove);
+        }
+
+        grid.appendChild(figure);
+      });
+
+      preview.hidden = selected.length === 0;
+      if (countEl) {
+        if (!selected.length) {
+          countEl.textContent = "";
+        } else {
+          var noun = selected.length === 1 ? " photo" : " photos";
+          countEl.textContent =
+            selected.length +
+            noun +
+            (existingCount ? " added" : " selected");
+        }
+      }
+    }
+
+    input.addEventListener("change", function () {
+      var files = Array.prototype.slice.call(input.files || []);
+      if (!files.length) return;
+
+      var limit = maxImages ? Math.max(0, maxImages - existingCount) : 0;
+      var rejectedType = false;
+      var rejectedLimit = false;
+
+      if (!supportsDataTransfer) {
+        selected.forEach(function (item) {
+          URL.revokeObjectURL(item.url);
+        });
+        selected = [];
+      }
+
+      files.forEach(function (file) {
+        if (file.type && file.type.indexOf("image/") !== 0) {
+          rejectedType = true;
+          return;
+        }
+
+        var duplicate = selected.some(function (item) {
+          return (
+            item.file.name === file.name &&
+            item.file.size === file.size &&
+            item.file.lastModified === file.lastModified
+          );
+        });
+        if (duplicate) return;
+
+        if (limit && selected.length >= limit) {
+          rejectedLimit = true;
+          return;
+        }
+
+        selected.push({ file: file, url: URL.createObjectURL(file) });
+      });
+
+      syncInput();
+      render();
+
+      if (rejectedType) {
+        setStatus("Only JPEG, PNG or WebP images can be added.");
+      } else if (rejectedLimit) {
+        setStatus("You can add up to " + maxImages + " photos in total.");
+      } else {
+        setStatus("");
+      }
     });
+
+    if (input.form) {
+      input.form.addEventListener("reset", clearSelection);
+    }
+
+    render();
   });
 
   // --- Product Detail Interactive Gallery (Zoom on Hover & Thumbnails) ----

@@ -50,7 +50,7 @@ from core.exceptions import DomainError, PermissionDeniedError, StateTransitionE
 from deals import services as deal_services
 from deals.selectors import delivery_request_for
 from locations.mixins import EmirateRequiredMixin
-from locations.selectors import active_service_area_for_slug, service_areas_for_emirate
+from locations.selectors import active_service_area_for_slug
 
 logger = logging.getLogger("manzilcart.catalog.views")
 
@@ -175,18 +175,36 @@ class ListingListView(EmirateRequiredMixin, TemplateView):
 
         categories = _attach_category_counts(list(active_categories()), self.emirate)
 
-        modal_filter_count = (
-            (1 if category else 0)
-            + (1 if data.get("condition") else 0)
-            + (1 if data.get("min_price") is not None or data.get("max_price") is not None else 0)
-        )
-        active_filter_count = (
-            modal_filter_count
-            + (1 if data.get("q") else 0)
-            + (1 if area else 0)
-        )
+        condition = data.get("condition", "")
         min_price = data.get("min_price")
         max_price = data.get("max_price")
+        selected_price = _selected_price_range(min_price, max_price)
+        has_price_filter = min_price is not None or max_price is not None
+
+        price_labels = dict(ListingSearchForm().fields["price"].choices)
+        if selected_price:
+            price_filter_label = price_labels.get(selected_price, "")
+        elif min_price is not None and max_price is not None:
+            price_filter_label = f"AED {min_price:g} – {max_price:g}"
+        elif min_price is not None:
+            price_filter_label = f"From AED {min_price:g}"
+        elif max_price is not None:
+            price_filter_label = f"Up to AED {max_price:g}"
+        else:
+            price_filter_label = ""
+
+        condition_labels = dict(Listing.Condition.choices)
+        selected_condition_label = condition_labels.get(condition, "")
+
+        active_filter_count = sum(
+            [
+                bool(category),
+                bool(condition),
+                has_price_filter,
+                bool(data.get("q")),
+                bool(area),
+            ]
+        )
 
         context.update(
             {
@@ -198,13 +216,12 @@ class ListingListView(EmirateRequiredMixin, TemplateView):
                 ),
                 "total_results": paginator.count,
                 "active_filter_count": active_filter_count,
-                "modal_filter_count": modal_filter_count,
                 "search_form": ListingSearchForm(
                     initial={
                         "q": data.get("q", ""),
                         "category": category.slug if category else "",
                         "area": area.slug if area else "",
-                        "condition": data.get("condition", ""),
+                        "condition": condition,
                         "min_price": min_price,
                         "max_price": max_price,
                         "sort": data.get("sort") or "newest",
@@ -212,12 +229,14 @@ class ListingListView(EmirateRequiredMixin, TemplateView):
                 ),
                 "selected_category": category,
                 "selected_area": area,
-                "service_areas": service_areas_for_emirate(self.emirate),
+                "selected_condition": condition,
+                "selected_condition_label": selected_condition_label,
                 "categories": categories,
                 "conditions": Listing.Condition.choices,
                 "sort_choices": ListingSearchForm().fields["sort"].choices,
-                "price_choices": ListingSearchForm().fields["price"].choices,
-                "selected_price": _selected_price_range(min_price, max_price),
+                "selected_price": selected_price,
+                "price_filter_label": price_filter_label,
+                "has_price_filter": has_price_filter,
                 "filter_min_price": min_price,
                 "filter_max_price": max_price,
                 "query": data.get("q", ""),

@@ -380,17 +380,18 @@
 
       <form method="get" action="{% url 'catalog:listing_list' emirate_slug=emirate.slug %}" class="inline-filter-main" role="search" aria-label="Filter furniture" data-search-suggestions data-suggestions-url="{% url 'catalog:search_suggestions' emirate_slug=emirate.slug %}">
         {% if selected_category %}<input type="hidden" name="category" value="{{ selected_category.slug }}">{% endif %}
-        {% if request.GET.condition %}<input type="hidden" name="condition" value="{{ request.GET.condition }}">{% endif %}
+        {% if selected_area %}<input type="hidden" name="area" value="{{ selected_area.slug }}">{% endif %}
+        {% if selected_condition %}<input type="hidden" name="condition" value="{{ selected_condition }}" data-mobile-preserve>{% endif %}
         {% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}">{% endif %}
-        {% if not selected_price %}
-          {% if filter_min_price %}<input type="hidden" name="min_price" value="{{ filter_min_price }}">{% endif %}
-          {% if filter_max_price %}<input type="hidden" name="max_price" value="{{ filter_max_price }}">{% endif %}
+        {% if has_price_filter %}
+          <input type="hidden" name="min_price" value="{{ filter_min_price|default_if_none:'' }}" data-mobile-preserve>
+          <input type="hidden" name="max_price" value="{{ filter_max_price|default_if_none:'' }}" data-mobile-preserve>
         {% endif %}
 
         <div class="inline-filter-seg inline-filter-keyword">
-          <label class="inline-filter-label" for="outside-search-q">Keyword</label>
+          <label class="inline-filter-label" for="outside-search-q">Search</label>
           <div class="inline-filter-control">
-            <input class="inline-filter-input" id="outside-search-q" type="search" name="q" value="{{ request.GET.q }}" placeholder="Search anything in classifieds…" data-placeholder-i18n="search_placeholder" aria-label="Keyword">
+            <input class="inline-filter-input" id="outside-search-q" type="search" name="q" value="{{ request.GET.q }}" placeholder="search anything" aria-label="Search">
             {% if request.GET.q %}
               <a href="{% querystring q=None page=None %}" class="inline-filter-clear" title="Clear search" aria-label="Clear search">&times;</a>
             {% endif %}
@@ -403,28 +404,13 @@
           </div>
         </div>
 
-        <div class="inline-filter-seg inline-filter-area">
-          <label class="inline-filter-label" for="bar-area">Neighborhood</label>
+        <div class="inline-filter-seg inline-filter-condition">
+          <label class="inline-filter-label" for="bar-condition">Condition</label>
           <div class="inline-filter-control">
-            <select id="bar-area" class="inline-filter-select" name="area" data-autosubmit aria-label="Neighborhood">
-              <option value="">Any neighborhood</option>
-              {% for area in service_areas %}
-                <option value="{{ area.slug }}"{% if selected_area and selected_area.pk == area.pk %} selected{% endif %}>{{ area.name }}</option>
-              {% endfor %}
-            </select>
-            <svg class="inline-filter-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-              <circle cx="12" cy="10" r="3"></circle>
-            </svg>
-          </div>
-        </div>
-
-        <div class="inline-filter-seg inline-filter-price">
-          <label class="inline-filter-label" for="bar-price">Price (AED)</label>
-          <div class="inline-filter-control">
-            <select id="bar-price" class="inline-filter-select" name="price" data-autosubmit aria-label="Price">
-              {% for value, label in price_choices %}
-                <option value="{{ value }}"{% if selected_price == value %} selected{% endif %}>{{ label }}</option>
+            <select id="bar-condition" class="inline-filter-select" name="condition" data-autosubmit data-desktop-control aria-label="Condition">
+              <option value="">Any condition</option>
+              {% for value, label in conditions %}
+                <option value="{{ value }}"{% if request.GET.condition == value %} selected{% endif %}>{{ label }}</option>
               {% endfor %}
             </select>
             <svg class="inline-filter-icon inline-filter-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -433,12 +419,75 @@
           </div>
         </div>
 
+        <div class="inline-filter-seg inline-filter-price">
+          <span class="inline-filter-label" id="bar-price-label">Price (AED)</span>
+          <div class="inline-filter-control">
+            <button type="button" class="inline-filter-price-trigger" data-price-toggle aria-haspopup="dialog" aria-expanded="false" aria-controls="price-panel" aria-labelledby="bar-price-label">
+              <span class="inline-filter-price-value">{% if price_filter_label %}{{ price_filter_label }}{% else %}Select{% endif %}</span>
+            </button>
+            <svg class="inline-filter-icon inline-filter-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+        </div>
+
+        <div id="desktop-price-slot" class="price-popover-slot">
+          <div class="price-popover" id="price-panel" role="dialog" aria-label="Price range" hidden>
+            <div class="filter-section-head">
+              <span class="field-label" data-i18n="filter_price_label">Price range</span>
+              <div class="slider-readout-pill">
+                AED <span id="readoutMinVal">{{ filter_min_price|default:"0"|floatformat:"0" }}</span>
+                <span>—</span>
+                AED <span id="readoutMaxVal">{{ filter_max_price|default:"10000"|floatformat:"0" }}</span>
+              </div>
+            </div>
+
+            <div class="dual-track-box" id="dualTrackContainer">
+              <div class="dual-track-rail"></div>
+              <div class="dual-track-progress" id="dualTrackFill"></div>
+              <input type="range" class="dual-range-input" id="sliderThumbMin" min="0" max="10000" step="25" value="{{ filter_min_price|default:'0'|floatformat:'0' }}" aria-label="Minimum price">
+              <input type="range" class="dual-range-input" id="sliderThumbMax" min="0" max="10000" step="25" value="{{ filter_max_price|default:'10000'|floatformat:'0' }}" aria-label="Maximum price">
+            </div>
+
+            <div class="price-inputs-grid">
+              <div class="price-input-card">
+                <span class="price-input-title" data-i18n="filter_min_label">Min AED</span>
+                <div class="price-input-field-wrap">
+                  <span class="currency-affix">AED</span>
+                  <input class="input input-sm price-live-box" id="filter-min" type="number" min="0" max="100000" step="1" name="min_price" value="{{ filter_min_price|default_if_none:'' }}">
+                </div>
+              </div>
+              <span class="price-inputs-hyphen">—</span>
+              <div class="price-input-card">
+                <span class="price-input-title" data-i18n="filter_max_label">Max AED</span>
+                <div class="price-input-field-wrap">
+                  <span class="currency-affix">AED</span>
+                  <input class="input input-sm price-live-box" id="filter-max" type="number" min="0" max="100000" step="1" name="max_price" value="{{ filter_max_price|default_if_none:'' }}">
+                </div>
+              </div>
+            </div>
+
+            <div class="price-quick-presets">
+              <button type="button" class="quick-preset-btn" data-preset-min="0" data-preset-max="500" data-i18n="price_under_500">Under AED 500</button>
+              <button type="button" class="quick-preset-btn" data-preset-min="500" data-preset-max="1500" data-i18n="price_500_1500">AED 500 – 1.5k</button>
+              <button type="button" class="quick-preset-btn" data-preset-min="1500" data-preset-max="4000" data-i18n="price_1500_4000">AED 1.5k – 4k</button>
+              <button type="button" class="quick-preset-btn" data-preset-min="4000" data-preset-max="10000" data-i18n="price_4000_plus">AED 4,000+</button>
+              <button type="button" class="quick-preset-btn" data-preset-min="0" data-preset-max="10000" data-i18n="price_any">Any price</button>
+            </div>
+
+            <div class="price-popover-actions">
+              <a class="btn btn-quiet btn-small" href="{% querystring price=None min_price=None max_price=None page=None %}">Clear</a>
+              <button type="submit" class="btn btn-primary btn-small">Apply price</button>
+            </div>
+          </div>
+        </div>
+
         <button type="button" class="inline-filter-seg inline-filter-filters" data-filter-open aria-haspopup="dialog" aria-expanded="false" aria-controls="filter-modal">
           <span class="inline-filter-label">Filters</span>
           <span class="inline-filter-control">
             <span class="inline-filter-filter-value">
-              {% if modal_filter_count %}
-                {{ modal_filter_count }} filter{{ modal_filter_count|pluralize }} selected
+              {% if active_filter_count %}
+                {{ active_filter_count }} filter{{ active_filter_count|pluralize }} selected
               {% else %}
                 No filters selected
               {% endif %}
@@ -454,11 +503,12 @@
     <form method="get" action="{% url 'catalog:listing_list' emirate_slug=emirate.slug %}" class="inline-filter-sort">
       {% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
       {% if selected_category %}<input type="hidden" name="category" value="{{ selected_category.slug }}">{% endif %}
-      {% if request.GET.condition %}<input type="hidden" name="condition" value="{{ request.GET.condition }}">{% endif %}
+      {% if selected_condition %}<input type="hidden" name="condition" value="{{ selected_condition }}">{% endif %}
       {% if selected_area %}<input type="hidden" name="area" value="{{ selected_area.slug }}">{% endif %}
-      {% if selected_price %}<input type="hidden" name="price" value="{{ selected_price }}">{% endif %}
-      {% if filter_min_price %}<input type="hidden" name="min_price" value="{{ filter_min_price }}">{% endif %}
-      {% if filter_max_price %}<input type="hidden" name="max_price" value="{{ filter_max_price }}">{% endif %}
+      {% if has_price_filter %}
+        <input type="hidden" name="min_price" value="{{ filter_min_price|default_if_none:'' }}">
+        <input type="hidden" name="max_price" value="{{ filter_max_price|default_if_none:'' }}">
+      {% endif %}
       <label class="toolbar-sort-label" for="quick-sort-select">Sort</label>
       <select class="input input-sm toolbar-sort-select" id="quick-sort-select" name="sort" data-autosubmit>
         {% for value, label in sort_choices %}
@@ -466,6 +516,47 @@
         {% endfor %}
       </select>
     </form>
+
+    {% if active_filter_count %}
+      <div class="active-filters-bar" aria-label="Active filters">
+        <span class="active-filters-label">Active filters</span>
+
+        {% if request.GET.q %}
+          <a class="filter-chip" href="{% querystring q=None page=None %}" title="Remove search filter">
+            <span>“{{ request.GET.q }}”</span>
+            <span class="filter-chip-remove" aria-hidden="true">&times;</span>
+          </a>
+        {% endif %}
+
+        {% if selected_category %}
+          <a class="filter-chip" href="{% querystring category=None page=None %}" title="Remove category filter">
+            <span>{{ selected_category.name }}</span>
+            <span class="filter-chip-remove" aria-hidden="true">&times;</span>
+          </a>
+        {% endif %}
+
+        {% if selected_condition %}
+          <a class="filter-chip" href="{% querystring condition=None page=None %}" title="Remove condition filter">
+            <span>{{ selected_condition_label }}</span>
+            <span class="filter-chip-remove" aria-hidden="true">&times;</span>
+          </a>
+        {% endif %}
+
+        {% if has_price_filter %}
+          <a class="filter-chip" href="{% querystring price=None min_price=None max_price=None page=None %}" title="Remove price filter">
+            <span>{{ price_filter_label }}</span>
+            <span class="filter-chip-remove" aria-hidden="true">&times;</span>
+          </a>
+        {% endif %}
+
+        {% if selected_area %}
+          <a class="filter-chip" href="{% querystring area=None page=None %}" title="Remove neighborhood filter">
+            <span>{{ selected_area.name }}</span>
+            <span class="filter-chip-remove" aria-hidden="true">&times;</span>
+          </a>
+        {% endif %}
+      </div>
+    {% endif %}
   </div>
 
   <!-- Listings Result Grid (Full Width) -->
@@ -523,6 +614,12 @@
         <!-- Preserve the keyword and neighborhood chosen in the inline bar -->
         {% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
         {% if selected_area %}<input type="hidden" name="area" value="{{ selected_area.slug }}">{% endif %}
+        {% if selected_condition %}<input type="hidden" name="condition" value="{{ selected_condition }}" data-desktop-preserve>{% endif %}
+        {% if has_price_filter %}
+          <input type="hidden" name="min_price" value="{{ filter_min_price|default_if_none:'' }}" data-desktop-preserve>
+          <input type="hidden" name="max_price" value="{{ filter_max_price|default_if_none:'' }}" data-desktop-preserve>
+        {% endif %}
+        {% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}" data-desktop-preserve>{% endif %}
 
         <!-- 1. Category -->
         <div class="filter-section">
@@ -537,69 +634,22 @@
           </select>
         </div>
 
-        <!-- 3. Condition -->
-        <div class="filter-section">
+        <!-- Mobile-only: the inline bar collapses to one Filters button -->
+        <div class="filter-section filter-mobile-only">
           <label class="field-label" for="filter-condition" data-i18n="filter_condition_label">Condition</label>
-          <select class="input" id="filter-condition" name="condition">
+          <select class="input" id="filter-condition" name="condition" data-mobile-control>
             <option value="" data-i18n="filter_any_condition">Any condition</option>
             {% for value, label in conditions %}
-              <option value="{{ value }}"{% if request.GET.condition == value %} selected{% endif %}>{{ label }}</option>
+              <option value="{{ value }}"{% if selected_condition == value %} selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
         </div>
 
-        <!-- 4. Price Filter: One Slider with 2 Ends (Handles) + Simultaneously Synchronized Text Boxes -->
-        <div class="filter-section" id="priceSliderBox">
-          <div class="filter-section-head">
-            <label class="field-label" data-i18n="filter_price_label">Price range</label>
-            <div class="slider-readout-pill">
-              AED <span id="readoutMinVal">{{ filter_min_price|default:"0"|floatformat:"0" }}</span>
-              <span>—</span>
-              AED <span id="readoutMaxVal">{{ filter_max_price|default:"10000"|floatformat:"0" }}</span>
-            </div>
-          </div>
+        <div class="filter-section filter-mobile-only" id="mobile-price-slot"></div>
 
-          <!-- The single slider track with 2 adjustable ends -->
-          <div class="dual-track-box" id="dualTrackContainer">
-            <div class="dual-track-rail"></div>
-            <div class="dual-track-progress" id="dualTrackFill"></div>
-            <input type="range" class="dual-range-input" id="sliderThumbMin" min="0" max="10000" step="25" value="{{ filter_min_price|default:'0'|floatformat:'0' }}" aria-label="Minimum price">
-            <input type="range" class="dual-range-input" id="sliderThumbMax" min="0" max="10000" step="25" value="{{ filter_max_price|default:'10000'|floatformat:'0' }}" aria-label="Maximum price">
-          </div>
-
-          <!-- Simultaneously Synchronized Price Text Boxes -->
-          <div class="price-inputs-grid">
-            <div class="price-input-card">
-              <span class="price-input-title" data-i18n="filter_min_label">Min AED</span>
-              <div class="price-input-field-wrap">
-                <span class="currency-affix">AED</span>
-                <input class="input input-sm price-live-box" id="filter-min" type="number" min="0" max="100000" step="1" name="min_price" value="{{ filter_min_price|default:'0'|floatformat:'0' }}">
-              </div>
-            </div>
-            <span class="price-inputs-hyphen">—</span>
-            <div class="price-input-card">
-              <span class="price-input-title" data-i18n="filter_max_label">Max AED</span>
-              <div class="price-input-field-wrap">
-                <span class="currency-affix">AED</span>
-                <input class="input input-sm price-live-box" id="filter-max" type="number" min="0" max="100000" step="1" name="max_price" value="{{ filter_max_price|default:'10000'|floatformat:'0' }}">
-              </div>
-            </div>
-          </div>
-
-          <!-- Quick Presets -->
-          <div class="price-quick-presets">
-            <button type="button" class="quick-preset-btn" data-preset-min="0" data-preset-max="500" data-i18n="price_under_500">Under AED 500</button>
-            <button type="button" class="quick-preset-btn" data-preset-min="500" data-preset-max="1500" data-i18n="price_500_1500">AED 500 – 1.5k</button>
-            <button type="button" class="quick-preset-btn" data-preset-min="1500" data-preset-max="4000" data-i18n="price_1500_4000">AED 1.5k – 4k</button>
-            <button type="button" class="quick-preset-btn" data-preset-min="4000" data-preset-max="10000" data-i18n="price_4000_plus">AED 4,000+</button>
-            <button type="button" class="quick-preset-btn" data-preset-min="0" data-preset-max="10000" data-i18n="price_any">Any price</button>
-          </div>
-        </div>
-
-        <!-- 5. Sort order inside popup -->
-        <div class="filter-section">
+        <div class="filter-section filter-mobile-only">
           <label class="field-label" for="filter-sort" data-i18n="filter_sort_label">Sort order</label>
-          <select class="input" id="filter-sort" name="sort">
+          <select class="input" id="filter-sort" name="sort" data-mobile-control>
             {% for value, label in sort_choices %}
               <option value="{{ value }}"{% if request.GET.sort == value %} selected{% endif %}>{{ label }}</option>
             {% endfor %}
@@ -818,11 +868,13 @@
       btn.addEventListener("click", function () {
         var pMin = parseInt(btn.getAttribute("data-preset-min"), 10) || 0;
         var pMax = parseInt(btn.getAttribute("data-preset-max"), 10) || TOTAL_MAX;
+        var isAnyPrice = pMin === 0 && pMax === TOTAL_MAX;
 
         sliderMin.value = pMin;
         sliderMax.value = pMax;
-        if (boxMin) boxMin.value = pMin;
-        if (boxMax) boxMax.value = pMax;
+        // "Any price" clears the boxes so the query string stays clean.
+        if (boxMin) boxMin.value = isAnyPrice ? "" : pMin;
+        if (boxMax) boxMax.value = isAnyPrice ? "" : pMax;
 
         updateSlider();
       });
@@ -848,6 +900,114 @@
     updateSlider();
 
     window._syncPriceSlider = updateSlider;
+  })();
+
+  // --- Price popover + responsive filter layout ---
+  (function () {
+    var panel = document.getElementById("price-panel");
+    var desktopSlot = document.getElementById("desktop-price-slot");
+    var mobileSlot = document.getElementById("mobile-price-slot");
+    var toggles = document.querySelectorAll("[data-price-toggle]");
+    if (!panel || !desktopSlot) return;
+
+    var mobileQuery = window.matchMedia("(max-width: 900px)");
+
+    function isMobile() {
+      return mobileQuery.matches;
+    }
+
+    function setDisabled(selector, disabled) {
+      document.querySelectorAll(selector).forEach(function (el) {
+        el.disabled = disabled;
+      });
+    }
+
+    function closePopover() {
+      // On mobile the panel lives inline inside the Filters modal, so it must
+      // stay visible even when the popover-style close is requested.
+      if (!isMobile()) {
+        panel.hidden = true;
+      }
+      toggles.forEach(function (btn) {
+        btn.setAttribute("aria-expanded", "false");
+      });
+    }
+
+    function openPopover() {
+      if (isMobile()) return;
+      panel.hidden = false;
+      toggles.forEach(function (btn) {
+        btn.setAttribute("aria-expanded", "true");
+      });
+      if (window._syncPriceSlider) window._syncPriceSlider();
+    }
+
+    function syncLayout() {
+      if (isMobile()) {
+        closePopover();
+        if (mobileSlot && panel.parentNode !== mobileSlot) {
+          mobileSlot.appendChild(panel);
+        }
+        panel.hidden = false;
+        panel.setAttribute("role", "group");
+        setDisabled("[data-mobile-preserve]", false);
+        setDisabled("[data-desktop-preserve]", true);
+        setDisabled("[data-mobile-control]", false);
+        setDisabled("[data-desktop-control]", true);
+      } else {
+        if (panel.parentNode !== desktopSlot) {
+          desktopSlot.appendChild(panel);
+        }
+        panel.hidden = true;
+        panel.setAttribute("role", "dialog");
+        setDisabled("[data-mobile-preserve]", true);
+        setDisabled("[data-desktop-preserve]", false);
+        setDisabled("[data-mobile-control]", true);
+        setDisabled("[data-desktop-control]", false);
+      }
+      if (window._syncPriceSlider) window._syncPriceSlider();
+    }
+
+    toggles.forEach(function (btn) {
+      btn.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (panel.hidden) {
+          openPopover();
+        } else {
+          closePopover();
+        }
+      });
+    });
+
+    document.addEventListener("click", function (e) {
+      if (isMobile()) return;
+      if (panel.hidden) return;
+      if (panel.contains(e.target)) return;
+      if (e.target.closest("[data-price-toggle]")) return;
+      closePopover();
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !isMobile() && !panel.hidden) closePopover();
+    });
+
+    // Opening the filters modal should dismiss the price popover.
+    document.querySelectorAll("[data-filter-open]").forEach(function (btn) {
+      btn.addEventListener("click", closePopover);
+    });
+
+    if (mobileQuery.addEventListener) {
+      mobileQuery.addEventListener("change", syncLayout);
+    } else if (mobileQuery.addListener) {
+      mobileQuery.addListener(syncLayout);
+    }
+
+    window.addEventListener("resize", function () {
+      if (!panel.hidden && isMobile()) closePopover();
+    });
+
+    syncLayout();
   })();
 </script>
 {% endblock %}

@@ -64,7 +64,7 @@ class ListingForm(forms.ModelForm):
             f"At least {settings.MIN_IMAGES_PER_LISTING} and up to "
             f"{settings.MAX_IMAGES_PER_LISTING} photos, "
             f"{settings.MAX_IMAGE_UPLOAD_SIZE // (1024 * 1024)} MB each. "
-            "JPEG, PNG or WebP."
+            "JPEG, PNG or WebP. Select several at once, or add them one by one."
         ),
         widget=MultipleImageInput(
             attrs={
@@ -72,6 +72,8 @@ class ListingForm(forms.ModelForm):
                 "multiple": True,
                 "data-image-input": "",
                 "data-preview-target": "#image-preview",
+                "data-max-images": settings.MAX_IMAGES_PER_LISTING,
+                "data-min-images": settings.MIN_IMAGES_PER_LISTING,
             }
         ),
     )
@@ -84,7 +86,7 @@ class ListingForm(forms.ModelForm):
                 attrs={"class": "input", "placeholder": "e.g. Three-seater linen sofa", "maxlength": 140}
             ),
             "category": forms.Select(attrs={"class": "input"}),
-            "condition": forms.Select(attrs={"class": "input"}),
+            "condition": forms.RadioSelect(attrs={"class": "condition-choice-input"}),
             "asking_price": forms.NumberInput(
                 attrs={"class": "input", "step": "0.01", "min": "1", "inputmode": "decimal"}
             ),
@@ -113,6 +115,10 @@ class ListingForm(forms.ModelForm):
     def __init__(self, *args, emirate=None, instance=None, **kwargs):
         super().__init__(*args, instance=instance, **kwargs)
         self.emirate = emirate
+        existing_images = (
+            self.instance.images.count() if getattr(self.instance, "pk", None) else 0
+        )
+        self.fields["images"].widget.attrs["data-existing-count"] = existing_images
         self.fields["category"].queryset = Category.objects.filter(is_active=True).order_by(
             "display_order", "name"
         )
@@ -125,6 +131,8 @@ class ListingForm(forms.ModelForm):
 
         for field in self.fields.values():
             widget = field.widget
+            if isinstance(widget, forms.RadioSelect):
+                continue
             classes = widget.attrs.get("class", "")
             if "input" not in classes:
                 widget.attrs["class"] = (classes + " input").strip()

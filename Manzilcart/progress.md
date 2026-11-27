@@ -8,7 +8,7 @@
 **Django project:** `Manzilcart` (settings package: `Manzilcart/`)
 **Django app:** originally `mainapp`, renamed to `core` (agreed with the owner)
 **Python venv:** `d:\Django_projects\multivendor-ecom-as\Manzilcart\venv`
-**Last updated:** 2026-10-21 23:35
+**Last updated:** 2026-11-27
 
 ---
 
@@ -528,6 +528,58 @@ never creates, inherits from, or references a listing at runtime.
 3. **Automated Test Coverage**:
    - Added `test_landing_marks_non_abudhabi_emirates_as_coming_soon_with_popup_modal` in `locations/tests.py`.
    - Full suite now runs **202 tests, all passing cleanly**.
+
+### 2026-11-26 — Inline Marketplace Filter Bar, Price Popover & Mobile Filters Modal ✅
+
+1. **Inline filter bar on the browse page** (`templates/catalog/listing_list.html`, `static/css/styles.css`):
+   - City, Search, Condition, Price and Filters sit directly in a segmented bar instead of only inside a modal.
+   - Neighborhood/area was removed from the bar; legacy `?area=` URLs still filter and render a removable chip.
+   - "Keyword" renamed to "Search"; placeholder is "search anything" (Arabic: "ابحث عن أي شيء").
+2. **Price popover**:
+   - The Price segment opens a popover containing the dual slider, min/max inputs and presets; it no longer appears in the Filters modal on desktop.
+   - "Any price" clears the min/max inputs so the query string stays clean; outside click/Escape closes the popover.
+3. **Active-filter chips**:
+   - A small bar under the toolbar lists applied filters (search, category, condition, price, area) with `×` links built with `{% querystring %}` to remove one at a time.
+   - `active_filter_count` drives both the Filters button badge and the chip bar; `price_filter_label` / `selected_condition_label` provide readable chip labels.
+4. **Mobile layout (≤900px)**:
+   - Condition and Price segments and the quick Sort control collapse into a single Filters button; the modal now contains Category, Condition, Price (the same popover panel, moved by JS) and Sort.
+   - Desktop preserves condition/price/sort in hidden fields; mobile preserves price/condition in the inline form. `disabled` flags are toggled by breakpoint so each form submits exactly one copy of each filter.
+   - Added responsive rules for the bar, popover and chips; the price popover becomes static inside the modal.
+5. **Tests** (`catalog/tests.py`):
+   - Added condition filtering, inline bar/popover markup, active-chip removal and modal breakpoint tests.
+   - Catalog suite: **80 tests OK**; full suite: **411 tests OK**.
+
+### 2026-11-27 — Multi-Photo Upload Previews on Listing & Auction Forms ✅
+
+1. **Incremental preview controller** (`static/js/app.js`):
+   - Every `input[type=file][data-image-input]` now accumulates selections instead of replacing them, so a seller can pick several photos at once or add them one by one.
+   - Selected files are kept in a `DataTransfer` accumulator, de-duplicated by name/size/last-modified, and rendered as small thumbnails via `URL.createObjectURL` (revoked on remove/reset).
+   - Each thumbnail has a remove (`×`) button; the maximum from `data-max-images` (minus `data-existing-count` in edit mode) is enforced with an inline status message; non-image picks are rejected.
+   - Falls back to a replace-on-pick preview when `DataTransfer` is unavailable.
+2. **Listing form markup** (`templates/catalog/listing_form.html`):
+   - The native file input is visually hidden behind a single styled **"Upload photos"** button; one picker is enough because each selection appends to the previous set.
+   - The `#image-preview` block shows a title, live photo count, thumbnail grid and a status line.
+   - Works for create and edit; edit mode reports the current photo count through `data-existing-count`.
+3. **Form plumbing** (`catalog/forms.py`): added `data-max-images`, `data-min-images` and `data-existing-count` to the image widget; help text now says "Select several at once, or add them one by one."
+4. **Styles** (`static/css/styles.css`): added `.image-preview`, `.image-preview-grid`, `.image-preview-item`, `.image-preview-remove`, `.image-preview-status` (with RTL remove-button placement) and the `.file-upload` / `.file-upload-button` picker styling.
+5. **Auctions** reuse the same controller (their preview container gains a grid automatically); the auction and application forms continue to work unchanged.
+6. **Tests** (`catalog/tests.py`):
+   - Added `test_create_form_renders_multi_photo_preview` and `test_edit_form_reports_existing_photo_count`.
+   - Catalog suite: **82 tests OK**; auctions: **80 tests OK**; full suite: **413 tests OK**.
+
+### 2026-11-27 — Color-Coded Condition Checkboxes on the Listing Form ✅
+
+1. **Condition field** (`catalog/forms.py`):
+   - The listing form's Condition widget changed from a `<select>` dropdown to a `RadioSelect`, so sellers pick one condition from visible options instead of opening a menu.
+   - The blank "Select an option" radio is not rendered; the field stays required, so submission without a choice shows the normal validation error.
+2. **Markup** (`templates/catalog/listing_form.html`):
+   - The field renders a `condition-choices` group of three options, each with a checkbox-style square indicator, the condition label, and a `data-condition` attribute for colouring.
+3. **Colours** (`static/css/styles.css`):
+   - Options reuse the product-card badge palette: Like new = emerald, Good = sapphire blue, Fair = amber, with matching dark-mode variants.
+   - Selected options show a filled checkbox tick and a stronger border; the native radio stays visually hidden but keyboard-focusable.
+4. **Tests** (`catalog/tests.py`):
+   - Added `test_create_form_renders_colored_condition_choices` (radio markup, all three colour hooks, no blank radio).
+   - Catalog suite: **83 tests OK**; auctions: **80 tests OK**; full suite: **414 tests OK**.
 
 ---
 

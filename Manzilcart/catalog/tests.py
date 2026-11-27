@@ -495,16 +495,22 @@ class ListingBrowseFilterTests(CatalogTestCase):
             .first()
         )
 
-    def _create_other_listing(self):
+    def _create_other_listing(
+        self,
+        *,
+        title="Second area floor lamp",
+        slug="second-area-floor-lamp",
+        condition=Listing.Condition.GOOD,
+    ):
         area = self._other_area()
         now = timezone.now()
         return Listing.objects.create(
             seller=self.seller,
-            title="Second area floor lamp",
-            slug="second-area-floor-lamp",
+            title=title,
+            slug=slug,
             description="A lamp in another Abu Dhabi neighborhood.",
             category=self.category,
-            condition=Listing.Condition.GOOD,
+            condition=condition,
             asking_price=Decimal("2000.00"),
             emirate=self.abu_dhabi,
             service_area=area,
@@ -545,16 +551,59 @@ class ListingBrowseFilterTests(CatalogTestCase):
         self.assertIsNone(response.context["filter_max_price"])
         self.assertEqual(response.context["selected_price"], "4000-")
 
+    def test_condition_filter_narrows_results(self):
+        fair = self._create_other_listing(
+            title="Fair condition stool",
+            slug="fair-condition-stool",
+            condition=Listing.Condition.FAIR,
+        )
+        response = self._browse(condition="fair")
+
+        self.assertContains(response, fair.title)
+        self.assertNotContains(response, self.listing.title)
+
     def test_inline_bar_renders_all_controls_directly_on_the_page(self):
         other = self._create_other_listing()
-        response = self._browse(area=other.service_area.slug, price="0-500")
+        response = self._browse(
+            area=other.service_area.slug,
+            condition="good",
+            price="0-500",
+        )
 
         self.assertContains(response, 'class="inline-filter-bar"')
         self.assertContains(response, "data-city-switcher")
-        self.assertContains(response, 'id="bar-area"')
-        self.assertContains(response, 'id="bar-price"')
+        self.assertContains(response, 'id="bar-condition"')
+        self.assertContains(response, "data-price-toggle")
+        self.assertContains(response, 'id="price-panel"')
+        self.assertContains(response, 'id="mobile-price-slot"')
+        self.assertContains(response, 'id="filter-condition"')
+        self.assertContains(response, 'id="filter-sort"')
         self.assertContains(response, "data-filter-open")
-        self.assertContains(response, "1 filter selected")
+        self.assertContains(response, "3 filters selected")
+
+    def test_active_filter_chips_remove_one_filter_at_a_time(self):
+        response = self._browse(condition="good", price="0-500")
+
+        self.assertContains(response, 'class="active-filters-bar"')
+        self.assertContains(response, 'href="?price=0-500"')
+        self.assertContains(response, 'href="?condition=good"')
+        self.assertContains(response, "Remove condition filter")
+        self.assertContains(response, "Remove price filter")
+
+    def test_modal_hides_inline_controls_on_desktop_but_keeps_them_for_mobile(self):
+        response = self._browse(condition="good", price="0-500")
+
+        content = response.content.decode()
+        start = content.index('id="filter-form"')
+        end = content.index("</form>", start)
+        form = content[start:end]
+
+        self.assertIn('id="filter-category"', form)
+        self.assertIn('name="condition" value="good" data-desktop-preserve', form)
+        self.assertIn('class="filter-section filter-mobile-only"', form)
+        self.assertIn('id="mobile-price-slot"', form)
+        self.assertIn('id="filter-sort" name="sort" data-mobile-control', form)
+        self.assertNotIn('id="price-panel"', form)
 
     def test_city_option_links_to_other_emirate_and_keeps_filters(self):
         other = self._create_other_listing()
@@ -602,6 +651,54 @@ class ListingPhotoMinimumTests(CatalogTestCase):
             "service_area": str(self.ad_area.pk),
             "images": [make_image_file(name) for name in file_names],
         }
+
+    def test_create_form_renders_multi_photo_preview(self):
+        self.client.force_login(self.seller)
+
+        response = self.client.get(self._create_url())
+
+        self.assertContains(response, "data-image-input")
+        self.assertContains(response, "data-preview-target=\"#image-preview\"")
+        self.assertContains(response, 'id="image-preview"')
+        self.assertContains(response, "data-preview-grid")
+        self.assertContains(response, "Upload photos")
+        self.assertNotContains(response, "Add more photos")
+        self.assertContains(
+            response, f'data-max-images="{settings.MAX_IMAGES_PER_LISTING}"'
+        )
+        self.assertContains(response, 'data-existing-count="0"')
+        self.assertContains(response, "add them one by one")
+
+    def test_create_form_renders_colored_condition_choices(self):
+        self.client.force_login(self.seller)
+
+        response = self.client.get(self._create_url())
+
+        self.assertContains(response, 'class="condition-choices"')
+        self.assertContains(response, 'class="condition-choice-input"')
+        self.assertContains(response, 'type="radio"')
+        for value in ("like_new", "good", "fair"):
+            self.assertContains(response, f'data-condition="{value}"')
+        self.assertNotContains(response, 'name="condition" value=""')
+
+    def test_edit_form_reports_existing_photo_count(self):
+        self.client.force_login(self.seller)
+        ListingImage.objects.create(
+            listing=self.listing, image=make_image_file("one.png")
+        )
+        ListingImage.objects.create(
+            listing=self.listing, image=make_image_file("two.png")
+        )
+
+        response = self.client.get(
+            reverse(
+                "catalog:listing_edit",
+                kwargs={"emirate_slug": "abu-dhabi", "slug": self.listing.slug},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-existing-count="2"')
 
     def test_create_rejects_fewer_than_the_minimum_photos(self):
         self.client.force_login(self.seller)

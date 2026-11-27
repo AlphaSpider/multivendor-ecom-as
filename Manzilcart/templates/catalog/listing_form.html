@@ -34,18 +34,52 @@
       {% endif %}
 
       {% include "partials/field.html" with field=form.title %}
-      <div class="field-row">
-        {% include "partials/field.html" with field=form.category %}
-        {% include "partials/field.html" with field=form.condition %}
+      {% include "partials/field.html" with field=form.category %}
+      <div class="field{% if form.condition.errors %} field-invalid{% endif %}">
+        <span class="field-label">
+          <span class="field-label-text">{{ form.condition.label }}</span>
+        </span>
+        <div class="condition-choices" role="radiogroup" aria-label="{{ form.condition.label }}">
+          {% for radio in form.condition %}
+            {% if radio.data.value %}
+              <label class="condition-choice" data-condition="{{ radio.data.value }}">
+                {{ radio.tag }}
+                <span class="condition-choice-box" aria-hidden="true"></span>
+                <span class="condition-choice-label">{{ radio.choice_label }}</span>
+              </label>
+            {% endif %}
+          {% endfor %}
+        </div>
+        {% for error in form.condition.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
       </div>
       <div class="field-row">
         {% include "partials/field.html" with field=form.asking_price %}
         {% include "partials/field.html" with field=form.service_area %}
       </div>
       {% include "partials/field.html" with field=form.description %}
-      {% include "partials/field.html" with field=form.images %}
+      <div class="field{% if form.images.errors %} field-invalid{% endif %}">
+        <label class="field-label" for="{{ form.images.id_for_label }}">
+          <span class="field-label-text">{{ form.images.label }}</span>
+          {% if not form.images.field.required %}<span class="field-optional" data-i18n="field_optional">optional</span>{% endif %}
+        </label>
+        <div class="file-upload">
+          {{ form.images }}
+          <label class="btn btn-quiet file-upload-button" for="{{ form.images.id_for_label }}">
+            <span data-i18n="upload_photos">Upload photos</span>
+          </label>
+        </div>
+        {% if form.images.help_text %}<p class="field-help">{{ form.images.help_text }}</p>{% endif %}
+        {% for error in form.images.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </div>
 
-      <div id="image-preview" class="image-preview" hidden></div>
+      <div id="image-preview" class="image-preview" hidden>
+        <div class="image-preview-head">
+          <span class="image-preview-title">Selected photos</span>
+          <span class="image-preview-count" data-preview-count></span>
+        </div>
+        <div class="image-preview-grid" data-preview-grid></div>
+        <p class="image-preview-status" data-preview-status role="status" hidden></p>
+      </div>
 
       {% if mode == "edit" and listing.images.all %}
         <div class="existing-images">
