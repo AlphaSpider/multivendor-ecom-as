@@ -7,7 +7,7 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/deals.css' %}">
-<link rel="stylesheet" href="{% static 'css/listing_detail.css' %}?v=1.1">
+<link rel="stylesheet" href="{% static 'css/listing_detail.css' %}?v=1.2">
 {% endblock %}
 
 {% block content %}
@@ -186,14 +186,7 @@
       {% if listing.is_public %}
         <div class="delivery-promo">
           <div class="delivery-promo-main">
-            <span class="delivery-promo-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3 6h11v11H3z"></path>
-                <path d="M14 10h4l3 3v4h-7z"></path>
-                <circle cx="7" cy="18" r="2"></circle>
-                <circle cx="18" cy="18" r="2"></circle>
-              </svg>
-            </span>
+            <video class="delivery-promo-video" src="{% static 'videos/delivery1.mp4' %}" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1" disablepictureinpicture></video>
             <div>
               <strong data-i18n="delivery_available">Delivery available</strong>
               <p class="muted small" data-i18n="delivery_promo_text">ManzilCart can collect this item from the seller and deliver it safely to the buyer. A small seller transport contribution applies.</p>

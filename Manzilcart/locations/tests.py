@@ -209,7 +209,7 @@ class DeliveryInfoTests(LocationTestBase):
         self.assertEqual(response.context["emirate"], self.emirate)
         self.assertContains(response, "Furniture delivery, handled with care.")
         self.assertContains(response, "seller pays a small transport fee")
-        self.assertContains(response, "delivery-cartoon.svg")
+        self.assertContains(response, "videos/delivery2.mp4")
 
 
 class ServiceAreaJsonTests(LocationTestBase):

@@ -2889,10 +2889,13 @@ a:hover { color: var(--brand-strong); }
   margin-top: 1.4rem;
 }
 
-.delivery-hero-art img {
+.delivery-hero-art video {
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius);
 }
 
 .delivery-steps {
