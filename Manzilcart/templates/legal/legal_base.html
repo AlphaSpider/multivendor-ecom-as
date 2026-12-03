@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="container section legal-page">
+  <header class="legal-header">
+    <p class="legal-eyebrow">{% block legal_eyebrow %}{% endblock %}</p>
+    <h1>{% block legal_title %}{% endblock %}</h1>
+    <p class="muted">Effective date: {{ legal_effective_date }}</p>
+    {% block legal_intro %}{% endblock %}
+  </header>
+
+  <nav class="legal-toc" aria-label="Contents">
+    <p class="legal-toc-title">Contents</p>
+    <ol>
+      {% block legal_toc %}{% endblock %}
+    </ol>
+  </nav>
+
+  <div class="legal-body">
+    {% block legal_body %}{% endblock %}
+  </div>
+
+  <aside class="legal-switch">
+    {% block legal_switch %}{% endblock %}
+  </aside>
+</section>
+{% endblock %}

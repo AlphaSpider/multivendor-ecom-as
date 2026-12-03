@@ -509,6 +509,8 @@ EMIRATE_RESERVED_SLUGS = [
     "favicon.ico",
     "robots.txt",
     "sitemap.xml",
+    "terms",
+    "privacy",
 ]
 LISTINGS_PER_PAGE = env_int("LISTINGS_PER_PAGE", 24)
 
@@ -539,6 +541,10 @@ NOTIFICATION_MAX_ATTEMPTS = env_int("NOTIFICATION_MAX_ATTEMPTS", 5)
 NOTIFICATION_BACKOFF_BASE_SECONDS = env_int("NOTIFICATION_BACKOFF_BASE_SECONDS", 60)
 NOTIFICATION_BATCH_SIZE = env_int("NOTIFICATION_BATCH_SIZE", 50)
 OPS_TEAM_EMAIL = env("OPS_TEAM_EMAIL", "operations@manzilcart.local")
+
+# Shown on the public Terms and Privacy pages. Set both in the environment before launch.
+LEGAL_CONTACT_EMAIL = env("LEGAL_CONTACT_EMAIL", "support@manzilcart.ae")
+LEGAL_ENTITY_NAME = env("LEGAL_ENTITY_NAME", "ManzilCart")
 # Absolute base used in emailed confirmation links (no trailing slash).
 SITE_URL = env("SITE_URL", "http://127.0.0.1:8000").rstrip("/")
 SMS_SENDER_ID = env("SMS_SENDER_ID", "ManzilCart")

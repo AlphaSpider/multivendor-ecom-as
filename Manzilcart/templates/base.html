@@ -27,7 +27,7 @@
     })();
   </script>
   <link rel="icon" type="image/png" href="{% static 'images/logo-mark.png' %}">
-  <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=1.41">
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=1.42">
   {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}{% if current_emirate and request.resolver_match.namespace != 'locations' %} has-mobile-tabbar{% endif %}">
@@ -225,6 +225,11 @@
           <a href="{% url 'accounts:register' %}" data-i18n="footer_create_account">Create an account</a>
         {% endif %}
       </div>
+      <div class="footer-links">
+        <span class="footer-heading" data-i18n="footer_legal">Legal</span>
+        <a href="{% url 'core:terms' %}" data-i18n="footer_terms">Terms and Conditions</a>
+        <a href="{% url 'core:privacy' %}" data-i18n="footer_privacy">Privacy Policy</a>
+      </div>
     </div>
     <div class="container footer-legal">
       <p data-i18n="footer_legal_p1">
@@ -235,7 +240,7 @@
     </div>
   </footer>
 
-  <script src="{% static 'js/app.js' %}?v=3.18" defer></script>
+  <script src="{% static 'js/app.js' %}?v=3.19" defer></script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

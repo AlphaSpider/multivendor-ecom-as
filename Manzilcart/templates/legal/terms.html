@@ -1,0 +1,439 @@
+{% extends "legal/legal_base.html" %}
+
+{% block title %}Terms and Conditions — ManzilCart{% endblock %}
+{% block meta_description %}The rules for using ManzilCart, the UAE marketplace for pre-owned furniture: accounts, listings, offers, auctions, delivery and your responsibilities.{% endblock %}
+
+{% block legal_eyebrow %}ManzilCart legal{% endblock %}
+{% block legal_title %}Terms and Conditions{% endblock %}
+
+{% block legal_intro %}
+<p>
+  These Terms and Conditions explain the rules for using the ManzilCart website and any related pages or
+  tools (together, the “Platform”). Please read them carefully. By using the Platform you agree to them.
+</p>
+{% endblock %}
+
+{% block legal_toc %}
+<li><a href="#who-we-are">Who we are</a></li>
+<li><a href="#accepting">Accepting these Terms</a></li>
+<li><a href="#changes">Changes to these Terms and to the Platform</a></li>
+<li><a href="#what-we-do">What ManzilCart does, and does not do</a></li>
+<li><a href="#accounts">Your account</a></li>
+<li><a href="#rules">Rules of use</a></li>
+<li><a href="#listings">Listings and sellers</a></li>
+<li><a href="#buyers">Buyers</a></li>
+<li><a href="#chat-offers-deals">Chat, offers and deals</a></li>
+<li><a href="#auctions">Auctions</a></li>
+<li><a href="#delivery">Delivery</a></li>
+<li><a href="#payments">Payment and handover</a></li>
+<li><a href="#your-content">Your content</a></li>
+<li><a href="#our-rights">Our rights in the Platform</a></li>
+<li><a href="#suspension">Suspension and closing accounts</a></li>
+<li><a href="#liability">Our responsibility to you</a></li>
+<li><a href="#reporting">Reporting a problem</a></li>
+<li><a href="#general">General</a></li>
+<li><a href="#law">Governing law and disputes</a></li>
+{% endblock %}
+
+{% block legal_body %}
+
+<section id="who-we-are">
+  <h2>1. Who we are</h2>
+  <p>
+    The Platform is run by {{ legal_entity_name }} (“ManzilCart”, “we”, “us” or “our”). ManzilCart is a
+    marketplace where people in the United Arab Emirates can list and find pre-owned furniture.
+  </p>
+  <p>
+    You can reach us about these Terms, or anything else about the Platform, at
+    <a href="mailto:{{ legal_contact_email }}">{{ legal_contact_email }}</a>.
+  </p>
+</section>
+
+<section id="accepting">
+  <h2>2. Accepting these Terms</h2>
+  <p>
+    By browsing the Platform, creating an account or using any feature, you confirm that you have read these
+    Terms and agree to be bound by them. They form a legally binding agreement between you and ManzilCart.
+  </p>
+  <p>
+    If you use the Platform on behalf of a business, you confirm that you are authorised to accept these Terms
+    for that business. If you do not agree with these Terms, please do not use the Platform.
+  </p>
+</section>
+
+<section id="changes">
+  <h2>3. Changes to these Terms and to the Platform</h2>
+  <p>
+    We may update these Terms from time to time. The latest version is always published on this page, with its
+    effective date at the top. Where a change is significant, we may also tell members in the Platform or by
+    message. Using the Platform after a change takes effect means you accept the updated Terms, so please check
+    this page now and then.
+  </p>
+  <p>
+    We may also change, add or remove features, for example to improve the Platform, to keep it safe, or to
+    follow the law. We do not promise that every feature will always be available, and we may pause or withdraw
+    all or part of the Platform for operational or business reasons.
+  </p>
+</section>
+
+<section id="what-we-do">
+  <h2>4. What ManzilCart does, and does not do</h2>
+  <p>
+    ManzilCart gives sellers a place to advertise furniture and gives buyers a way to find it, talk to the
+    seller, make offers and take part in auctions. We also offer an optional delivery service (see
+    <a href="#delivery">section 11</a>).
+  </p>
+  <p>Please keep the following in mind:</p>
+  <ul>
+    <li>
+      <strong>Sales are between members.</strong> When you buy or sell an item, the agreement is between the
+      buyer and the seller. ManzilCart is not the seller, the buyer or an agent for either of them.
+    </li>
+    <li>
+      <strong>We do not take payment for furniture.</strong> There is no online payment for items on the
+      Platform. Buyer and seller agree handover and payment directly. ManzilCart does not process, hold or
+      guarantee the purchase price.
+    </li>
+    <li>
+      <strong>We do not inspect or own the items.</strong> We review listings before they go public, but we do
+      not see, test or guarantee any item, and a listing being published is not an endorsement of it.
+    </li>
+    <li>
+      <strong>Information comes from members.</strong> Descriptions, photos, prices and messages are written by
+      members. We cannot promise they are accurate or complete.
+    </li>
+  </ul>
+</section>
+
+<section id="accounts">
+  <h2>5. Your account</h2>
+  <ul>
+    <li>
+      <strong>Browsing.</strong> You can browse listings and auctions without an account. To message a seller,
+      make an offer, bid, sell or request delivery, you need to be a signed-in member.
+    </li>
+    <li>
+      <strong>Age.</strong> You must be at least 18 years old to use the Platform.
+    </li>
+    <li>
+      <strong>Verification.</strong> We verify members with a one-time code sent to the mobile number you
+      register (and to your email, if you add one). Please use a number and details that belong to you.
+    </li>
+    <li>
+      <strong>Accurate details.</strong> Keep your name, emirate, area and contact details correct and up to
+      date.
+    </li>
+    <li>
+      <strong>Keeping your account safe.</strong> You are responsible for activity on your account, including
+      any password you choose to set. Tell us straight away if you think someone else has used it.
+    </li>
+    <li>
+      <strong>Closing your account.</strong> You can ask us to close your account at any time by contacting us.
+      Some records, such as completed deals and safety logs, may need to be kept as described in our
+      <a href="{% url 'core:privacy' %}">Privacy Policy</a>.
+    </li>
+  </ul>
+</section>
+
+<section id="rules">
+  <h2>6. Rules of use</h2>
+  <p>When you use the Platform, you must not:</p>
+  <ul>
+    <li>break any law, or use the Platform for an unlawful purpose;</li>
+    <li>pretend to be another person or business, or give false information about yourself;</li>
+    <li>harass, threaten, abuse or discriminate against other members, or post offensive or vulgar content;</li>
+    <li>send spam, unsolicited advertising or repeated unwanted messages;</li>
+    <li>try to move a buyer or seller away from the Platform in order to scam them, or ask for money or
+      personal details for any dishonest purpose;</li>
+    <li>place fake offers or bids, bid on your own items, or arrange with others to manipulate an auction or a
+      price;</li>
+    <li>try to get into parts of the Platform, accounts or systems you are not allowed to access, or interfere
+      with how the Platform works, including by introducing viruses or other harmful code;</li>
+    <li>use bots, scrapers or other automated tools to copy or collect content or member information from the
+      Platform, or to get around any limit or restriction we set;</li>
+    <li>copy, resell or commercially exploit the Platform or its content except as these Terms allow; or</li>
+    <li>try to reverse-engineer, decompile or work out the source code of the Platform.</li>
+  </ul>
+  <p>
+    We may report serious breaches to the relevant authorities and give them the information they lawfully
+    require, including your identity.
+  </p>
+</section>
+
+<section id="listings">
+  <h2>7. Listings and sellers</h2>
+  <p>If you sell on ManzilCart, you agree that:</p>
+  <ul>
+    <li>you own the item, or are legally allowed to sell it, and it is free to be sold and handed over;</li>
+    <li>your description, condition, price, emirate and area are complete and truthful, and your photos show
+      the actual item;</li>
+    <li>each listing covers one item (or one clearly described set), and sits in a suitable category;</li>
+    <li>you will not list counterfeit goods, stolen goods, or anything that infringes someone else’s rights;</li>
+    <li>you will not list anything that is illegal to sell in the UAE, or that is unsafe, recalled or
+      prohibited; ManzilCart is for pre-owned furniture and home furnishings; and</li>
+    <li>you will deal with buyers lawfully, honestly and in good faith, and tell buyers promptly if the item
+      is no longer available.</li>
+  </ul>
+  <p>
+    <strong>Review before publishing.</strong> New listings, and changes to an approved listing, are checked by
+    ManzilCart before they appear publicly. We may approve a listing, ask you to make changes, or reject it,
+    and we will normally tell you why. Editing an approved listing may take it offline until it has been
+    reviewed again.
+  </p>
+  <p>
+    <strong>Our right to act.</strong> We do not have to monitor listings, but we may remove, unpublish or
+    refuse any listing, or suspend a seller, if we think a listing or a seller breaks these Terms or puts other
+    members at risk. If a seller is suspended, their public listings are taken down.
+  </p>
+</section>
+
+<section id="buyers">
+  <h2>8. Buyers</h2>
+  <p>If you buy through ManzilCart, you agree that:</p>
+  <ul>
+    <li>you are legally allowed to buy the item and will deal with sellers lawfully and in good faith;</li>
+    <li>you will read the listing carefully, ask the seller questions in chat, and, where you can, inspect the
+      item before you pay; and</li>
+    <li>you are buying from the seller, so any complaint about the item itself should be raised with the
+      seller first.</li>
+  </ul>
+</section>
+
+<section id="chat-offers-deals">
+  <h2>9. Chat, offers and deals</h2>
+  <ul>
+    <li>
+      <strong>Chat.</strong> Members who are signed in can message each other about a listing. Messages are
+      stored so both people can see the conversation. Keep chats respectful and relevant to the item. Please
+      do not share information you would not want kept on record.
+    </li>
+    <li>
+      <strong>Offers and counter-offers.</strong> A buyer can make an offer on a listing and the buyer and
+      seller can counter each other. An offer is a genuine proposal to buy or sell at that price, so please
+      only make or accept one if you mean it.
+    </li>
+    <li>
+      <strong>Accepted deals.</strong> When an offer is accepted, a deal is created and the item is reserved
+      for that buyer so it is not sold twice. The buyer and seller are then expected to arrange handover and
+      payment between themselves.
+    </li>
+    <li>
+      <strong>Cancelling a deal.</strong> Either side can ask to cancel an accepted deal. The other side is
+      asked to respond, and if you cannot agree, the matter may be passed to the ManzilCart operations team to
+      finalise. Repeated cancellations or no-shows may lead us to limit or suspend an account.
+    </li>
+    <li>
+      <strong>Staying safe.</strong> Meet in a safe, well-lit place or arrange handover with care, check the
+      item before paying, and keep a record of what you agree. ManzilCart is not responsible for what happens
+      at handover.
+    </li>
+  </ul>
+</section>
+
+<section id="auctions">
+  <h2>10. Auctions</h2>
+  <p>
+    Some items are sold by auction. An item is listed as an auction only after the seller applies and ManzilCart
+    accepts it. Auction details, including the start and end times, any reserve price and the minimum bid
+    increase, are shown on the auction page. In an auction:
+  </p>
+  <ul>
+    <li>
+      <strong>Who can bid.</strong> Only verified, signed-in members can bid. A seller cannot bid on their own
+      item, and a member cannot bid again until someone else has placed a counter-bid.
+    </li>
+    <li>
+      <strong>A bid is a commitment.</strong> By bidding, you promise to buy the item at your bid price if you
+      are selected and you confirm. Please do not bid unless you intend to buy.
+    </li>
+    <li>
+      <strong>Privacy of bidders.</strong> Your name is not shown to other bidders. The seller sees the name of
+      the bidder they are considering when they choose a bid.
+    </li>
+    <li>
+      <strong>Choosing a bid.</strong> When the seller is ready, they select the current highest eligible bid.
+      Bidding stops straight away and is not reopened. If the seller does not choose a bid, the auction closes
+      at its end time and the outcome is shown on the auction page.
+    </li>
+    <li>
+      <strong>Confirmation.</strong> The selected bidder is sent a confirmation link and has a limited time to
+      confirm. If they confirm, a deal is created at their own bid price and the item is reserved for them.
+    </li>
+    <li>
+      <strong>If the bidder declines or does not reply.</strong> The offer passes to the next highest eligible
+      bidder, who gets a fresh deadline. Each bidder is asked at most once. If nobody confirms, the auction ends
+      unsold.
+    </li>
+    <li>
+      <strong>Our role.</strong> We may pause, cancel or correct an auction if we believe there is an error,
+      unfair activity, a rule breach or a safety concern.
+    </li>
+  </ul>
+  <p>
+    As with every sale on the Platform, payment and handover for an auction item are arranged directly between
+    the seller and the winning bidder.
+  </p>
+</section>
+
+<section id="delivery">
+  <h2>11. Delivery</h2>
+  <p>
+    ManzilCart offers an optional delivery service for eligible items. Once the buyer and seller have agreed the
+    sale, either of them can ask for ManzilCart Delivery. If you do:
+  </p>
+  <ul>
+    <li>we will confirm the item, the address and the transport contribution before collection;</li>
+    <li>we coordinate a suitable collection time with the seller, then collect, transport and deliver the item
+      to the agreed address;</li>
+    <li>the seller pays a small transport contribution. The final amount depends on the size of the item, the
+      distance and access at both addresses, and is confirmed before collection; and</li>
+    <li>delivery is arranged separately from the furniture price. We do not process or hold the purchase price.</li>
+  </ul>
+  <p>
+    Delivery depends on the item, its size and the delivery location, so it may not be available for every
+    listing. Please confirm the details in chat before you agree to a sale. You must tell us about anything that
+    could make collection or delivery difficult, such as stairs, narrow doors or restricted access, and you must
+    make sure someone is available at the agreed time.
+  </p>
+</section>
+
+<section id="payments">
+  <h2>12. Payment and handover</h2>
+  <p>
+    ManzilCart does not offer online payment for furniture. Buyers and sellers agree the price, the method of
+    payment and the handover between themselves. You are responsible for any payment you make or receive, and for
+    taking sensible precautions, such as checking the item before you pay and keeping a receipt. ManzilCart is
+    not responsible for any loss that arises from a payment or handover arranged between members.
+  </p>
+</section>
+
+<section id="your-content">
+  <h2>13. Your content</h2>
+  <p>
+    “Your content” means anything you post on or send through the Platform, such as listings, photos,
+    descriptions, messages and profile details.
+  </p>
+  <ul>
+    <li>
+      <strong>You keep ownership.</strong> You continue to own your content and are responsible for it. You
+      promise that you have the right to post it and that it does not break the law or anyone else’s rights.
+    </li>
+    <li>
+      <strong>Permission for us to use it.</strong> To run the Platform, you give ManzilCart a free,
+      non-exclusive right to host, store, copy, resize, display and share your content on and through the
+      Platform, and to use your listing photos and descriptions to promote the Platform and the item. This
+      permission lasts for as long as the content is on the Platform and for a reasonable time afterwards for
+      backups and legal records.
+    </li>
+    <li>
+      <strong>Backups.</strong> You are responsible for keeping your own copies of anything important.
+    </li>
+    <li>
+      <strong>Removal.</strong> We may remove or edit content that breaks these Terms or that we reasonably
+      believe is unlawful or harmful, with or without notice.
+    </li>
+  </ul>
+</section>
+
+<section id="our-rights">
+  <h2>14. Our rights in the Platform</h2>
+  <p>
+    The Platform, including its design, text, graphics, logos and software, belongs to ManzilCart or its
+    licensors and is protected by intellectual property laws. We give you a personal, limited, non-exclusive,
+    non-transferable right to use the Platform for its intended purpose while you follow these Terms. You may
+    not use our name, logos or other marks without our written permission.
+  </p>
+</section>
+
+<section id="suspension">
+  <h2>15. Suspension and closing accounts</h2>
+  <p>
+    If we reasonably believe that you have broken these Terms, put another member at risk or misused the
+    Platform, we may take action, including removing content, limiting features, suspending or closing your
+    account, and, where appropriate, reporting the matter to the authorities. We will try to explain our
+    decision where it is sensible and lawful to do so. Closing your account does not cancel any commitments you
+    have already made, such as an accepted deal.
+  </p>
+</section>
+
+<section id="liability">
+  <h2>16. Our responsibility to you</h2>
+  <p>
+    Nothing in these Terms limits any liability that cannot be limited under the law. Subject to that:
+  </p>
+  <ul>
+    <li>
+      The Platform and its content are provided “as is” and “as available”. We do not promise that the
+      Platform will be uninterrupted, error-free or free of harmful components, and you are responsible for
+      keeping your own device secure.
+    </li>
+    <li>
+      Because sales are between members, we are not responsible for the quality, safety, legality, description
+      or availability of any item; for what a member says or does; for payments or handovers between members;
+      or for a sale or auction that does not complete.
+    </li>
+    <li>
+      To the maximum extent the law allows, ManzilCart is not liable for indirect or consequential loss, or for
+      loss of profit, business, opportunity or data, arising from your use of the Platform. If you use the
+      Platform for business purposes, these limits apply to you in full.
+    </li>
+    <li>
+      Where we provide the delivery service, we will carry it out with reasonable care and skill. Any claim
+      about damage during delivery should be reported to us as soon as possible after delivery, with
+      photographs where you can.
+    </li>
+  </ul>
+</section>
+
+<section id="reporting">
+  <h2>17. Reporting a problem</h2>
+  <p>
+    If you see a listing, message, member or other content you believe is illegal, unsafe, fraudulent or against
+    these Terms, please tell us at <a href="mailto:{{ legal_contact_email }}">{{ legal_contact_email }}</a> with
+    as much detail as you can, such as the link and what is wrong. If you own intellectual property rights and
+    believe that content on the Platform infringes them, send us the details and proof of ownership and we will
+    review it and act within a reasonable time.
+  </p>
+</section>
+
+<section id="general">
+  <h2>18. General</h2>
+  <ul>
+    <li><strong>Links to other sites.</strong> The Platform may link to other websites. We do not control them
+      and are not responsible for them.</li>
+    <li><strong>Linking to us.</strong> You may link to the Platform fairly and lawfully, but not in a way that
+      harms our reputation or suggests we endorse you.</li>
+    <li><strong>Events beyond our control.</strong> We are not responsible for delays or failures caused by
+      events outside our reasonable control, such as power or network failures, severe weather, or government
+      action.</li>
+    <li><strong>Transfer.</strong> We may transfer our rights and obligations under these Terms to another
+      company, for example in a merger or sale of the business. You may not transfer yours without our
+      agreement.</li>
+    <li><strong>Only you and us.</strong> These Terms are between you and ManzilCart. Nobody else can enforce
+      them.</li>
+    <li><strong>No waiver.</strong> If we do not enforce a right straight away, we can still enforce it later.</li>
+    <li><strong>If part is unenforceable.</strong> If a court decides that part of these Terms cannot be
+      enforced, the rest still applies.</li>
+    <li><strong>Language.</strong> The Platform may be shown in English and Arabic. If there is any difference
+      between versions, the English text prevails to the extent the law allows.</li>
+    <li><strong>Other documents.</strong> Our <a href="{% url 'core:privacy' %}">Privacy Policy</a> explains how
+      we handle personal data and forms part of how you use the Platform.</li>
+  </ul>
+</section>
+
+<section id="law">
+  <h2>19. Governing law and disputes</h2>
+  <p>
+    If you have a concern, please contact us first at
+    <a href="mailto:{{ legal_contact_email }}">{{ legal_contact_email }}</a>. We will review it and do our best to
+    resolve it. To the extent the law allows, these Terms are governed by the laws of the United Arab Emirates as
+    applied in the emirate where you use the Platform, and the competent courts of the United Arab Emirates will
+    decide any dispute that we cannot resolve in this way.
+  </p>
+</section>
+
+{% endblock %}
+
+{% block legal_switch %}
+<p class="muted">Looking for how we handle your information? Read our <a href="{% url 'core:privacy' %}">Privacy Policy</a>.</p>
+{% endblock %}

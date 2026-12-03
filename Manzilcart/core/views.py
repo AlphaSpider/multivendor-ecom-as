@@ -1,9 +1,11 @@
-"""Operational endpoints: health check and robots.txt."""
+"""Operational endpoints (health check, robots.txt) and the static legal pages."""
 
 from __future__ import annotations
 
 from django.db import connection
+from django.conf import settings
 from django.http import HttpResponse, JsonResponse
+from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_safe 
 
@@ -54,3 +56,26 @@ def robots_txt(request):
         "Disallow: /ws/",
     ]
     return HttpResponse("\n".join(lines), content_type="text/plain")
+
+
+LEGAL_EFFECTIVE_DATE = "4 December 2026"
+
+
+def _legal_context() -> dict[str, str]:
+    return {
+        "legal_effective_date": LEGAL_EFFECTIVE_DATE,
+        "legal_contact_email": settings.LEGAL_CONTACT_EMAIL,
+        "legal_entity_name": settings.LEGAL_ENTITY_NAME,
+    }
+
+
+@require_GET
+def terms(request):
+    """Terms and Conditions of use."""
+    return render(request, "legal/terms.html", _legal_context())
+
+
+@require_GET
+def privacy(request):
+    """Privacy Policy."""
+    return render(request, "legal/privacy.html", _legal_context())
