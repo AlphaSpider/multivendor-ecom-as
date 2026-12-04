@@ -6,7 +6,7 @@
 
 {% block extrastyle %}
   {{ block.super }}
-  <link rel="stylesheet" href="{% static "governance/admin.css" %}?v=28">
+  <link rel="stylesheet" href="{% static "governance/admin.css" %}?v=30">
 {% endblock %}
 
 {% block extrahead %}
@@ -51,9 +51,9 @@
         {% if link.badge_key == "unread" and governance_unread_threads %}
           <span class="governance-badge-unread">{{ governance_unread_threads }}</span>
         {% elif link.badge_key == "applications" and governance_pending_applications %}
-          <span class="governance-badge-unread">{{ governance_pending_applications }}</span>
+          <span class="governance-badge-unread is-warning">{{ governance_pending_applications }}</span>
         {% elif link.badge_key == "delivery" and governance_open_delivery_requests %}
-          <span class="governance-badge-unread">{{ governance_open_delivery_requests }}</span>
+          <span class="governance-badge-unread is-warning">{{ governance_open_delivery_requests }}</span>
         {% elif link.badge_key == "auction_messages" and governance_auction_messages %}
           <span class="governance-badge-unread">{{ governance_auction_messages }}</span>
         {% endif %}

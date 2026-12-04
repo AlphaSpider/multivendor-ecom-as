@@ -208,6 +208,154 @@ def _recent_chat_rows():
     return attachments
 
 
+# Tone → (chip text, icon) for the command-centre tiles. The tone names match
+# the ``tone-*`` classes in governance/admin.css; every colour travels with a
+# text chip so priority never depends on colour alone.
+TONE_CHIPS = {
+    "critical": "Act now",
+    "serious": "Watch",
+    "warning": "To review",
+    "good": "All clear",
+    "info": "Total",
+    "brand": "Value",
+}
+
+
+def _kpi_tile(label, value, url, icon, tone, display=None):
+    return {
+        "label": label,
+        "value": value,
+        "display": value if display is None else display,
+        "url": url,
+        "icon": icon,
+        "tone": tone,
+        "chip": TONE_CHIPS[tone],
+    }
+
+
+def _dashboard_overview(kpis: dict) -> dict:
+    """Group the KPIs by priority and build the workload breakdown.
+
+    A queue with work in it takes its priority tone (critical, serious or
+    warning); an empty queue turns ``good`` so staff can see at a glance what
+    is already clear. Totals are descriptive and keep a neutral ``info`` tone.
+    """
+
+    def busy(count, tone):
+        return tone if count else "good"
+
+    applications_url = reverse("admin:governance_auction_applications")
+    listings_url = reverse("admin:catalog_listing_changelist")
+    auctions_url = reverse("admin:auctions_auction_changelist")
+    inbox_url = reverse("admin:governance_moderation_inbox")
+    financials_url = reverse("admin:governance_financials")
+    delivery_url = reverse("admin:governance_delivery_requests")
+
+    groups = [
+        {
+            "title": "Needs action now",
+            "hint": "Customers and deals waiting on the team.",
+            "tone": "critical",
+            "tiles": [
+                _kpi_tile(
+                    "Open disputes", kpis["open_disputes"],
+                    f"{financials_url}#disputes", "scale",
+                    busy(kpis["open_disputes"], "critical"),
+                ),
+                _kpi_tile(
+                    "Messages needing attention", kpis["unread_threads"],
+                    f"{inbox_url}?view=attention", "message",
+                    busy(kpis["unread_threads"], "critical"),
+                ),
+                _kpi_tile(
+                    "Auctions ending in 24h", kpis["ending_soon"],
+                    reverse("admin:governance_bid_monitor"), "clock",
+                    busy(kpis["ending_soon"], "serious"),
+                ),
+                _kpi_tile(
+                    "Suspended items", kpis["suspended_items"],
+                    f"{reverse('admin:governance_vendors')}?status=suspended", "ban",
+                    busy(kpis["suspended_items"], "serious"),
+                ),
+            ],
+        },
+        {
+            "title": "Review queues",
+            "hint": "Submissions waiting for a moderation decision.",
+            "tone": "warning",
+            "tiles": [
+                _kpi_tile(
+                    "Auction applications to review", kpis["pending_applications"],
+                    applications_url, "gavel",
+                    busy(kpis["pending_applications"], "warning"),
+                ),
+                _kpi_tile(
+                    "Fixed-price posts to review", kpis["pending_listings"],
+                    f"{listings_url}?status__exact=pending", "tag",
+                    busy(kpis["pending_listings"], "warning"),
+                ),
+                _kpi_tile(
+                    "Auctions to review", kpis["pending_auctions"],
+                    f"{auctions_url}?moderation_status__exact=pending", "hammer",
+                    busy(kpis["pending_auctions"], "warning"),
+                ),
+                _kpi_tile(
+                    "Delivery requests to coordinate", kpis["open_delivery_requests"],
+                    delivery_url, "truck",
+                    busy(kpis["open_delivery_requests"], "warning"),
+                ),
+            ],
+        },
+        {
+            "title": "Marketplace health",
+            "hint": "Catalogue size and the value agreed through deals.",
+            "tone": "info",
+            "tiles": [
+                _kpi_tile(
+                    "Total fixed-price products", kpis["total_listings"],
+                    listings_url, "box", "info",
+                ),
+                _kpi_tile(
+                    "Total auction products", kpis["total_auctions"],
+                    auctions_url, "layers", "info",
+                ),
+                _kpi_tile(
+                    "Agreed deal value", kpis["gmv"], financials_url, "coins", "brand",
+                    display=f"AED {kpis['gmv']:,.0f}",
+                ),
+            ],
+        },
+    ]
+
+    # Workload breakdown: the queues staff work through, in a fixed order so
+    # each queue always keeps the same series colour.
+    queues = [
+        ("Auction applications", kpis["pending_applications"], applications_url),
+        ("Fixed-price posts", kpis["pending_listings"], f"{listings_url}?status__exact=pending"),
+        ("Auctions", kpis["pending_auctions"], f"{auctions_url}?moderation_status__exact=pending"),
+        ("Messages", kpis["unread_threads"], f"{inbox_url}?view=attention"),
+        ("Disputes", kpis["open_disputes"], f"{financials_url}#disputes"),
+        ("Deliveries", kpis["open_delivery_requests"], delivery_url),
+    ]
+    total = sum(count for _, count, _ in queues)
+    workload = [
+        {
+            "label": label,
+            "count": count,
+            "url": url,
+            "series": index,
+            "share": round(count * 100 / total) if total else 0,
+        }
+        for index, (label, count, url) in enumerate(queues, start=1)
+    ]
+    return {
+        "kpi_groups": groups,
+        "workload": workload,
+        "attention_total": total,
+        "critical_total": kpis["open_disputes"] + kpis["unread_threads"],
+    }
+
+
 def dashboard(request):
     now = timezone.now()
     gmv = (
@@ -300,6 +448,8 @@ def dashboard(request):
         .select_related("deal", "deal__seller", "deal__buyer", "requested_by")
         .order_by("-created_at")[:8],
     }
+    context.update(_dashboard_overview(context["kpis"]))
+    context["now"] = now
     return render(
         request,
         "admin/governance/dashboard.html",

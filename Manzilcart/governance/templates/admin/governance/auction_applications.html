@@ -17,10 +17,10 @@
 
 <div class="gov-toolbar">
   <nav class="gov-tabs" aria-label="Application status">
-    <a class="{% if status == 'queue' %}is-active{% endif %}" href="?status=queue">Needs review <span>{{ counts.queue }}</span></a>
-    <a class="{% if status == 'changes_requested' %}is-active{% endif %}" href="?status=changes_requested">Changes requested <span>{{ counts.changes_requested }}</span></a>
-    <a class="{% if status == 'listed' %}is-active{% endif %}" href="?status=listed">Listed <span>{{ counts.listed }}</span></a>
-    <a class="{% if status == 'rejected' %}is-active{% endif %}" href="?status=rejected">Rejected <span>{{ counts.rejected }}</span></a>
+    <a class="{% if status == 'queue' %}is-active{% endif %}" href="?status=queue">Needs review <span class="tone-{% if counts.queue %}warning{% else %}good{% endif %}">{{ counts.queue }}</span></a>
+    <a class="{% if status == 'changes_requested' %}is-active{% endif %}" href="?status=changes_requested">Changes requested <span class="tone-serious">{{ counts.changes_requested }}</span></a>
+    <a class="{% if status == 'listed' %}is-active{% endif %}" href="?status=listed">Listed <span class="tone-good">{{ counts.listed }}</span></a>
+    <a class="{% if status == 'rejected' %}is-active{% endif %}" href="?status=rejected">Rejected <span class="tone-critical">{{ counts.rejected }}</span></a>
     <a class="{% if status == 'all' %}is-active{% endif %}" href="?status=all">All</a>
   </nav>
   <form class="gov-filter" method="get">
@@ -39,13 +39,13 @@
 {% if page_obj.object_list %}
   <div class="gov-card-list">
     {% for application in page_obj %}
-      <article class="gov-application-card">
+      <article class="gov-application-card gov-tone-{{ application.status }}">
         <div class="gov-application-cover">
           {% with cover=application.cover_image %}
             {% if cover %}
               <img src="{{ cover.image.url }}" alt="{{ application.title }}" loading="lazy">
             {% else %}
-              <span class="gov-empty-thumb">No photo</span>
+              <span class="gov-empty-thumb">{% include "admin/governance/_icon.html" with name="gavel" %} No photo</span>
             {% endif %}
           {% endwith %}
         </div>
@@ -64,10 +64,10 @@
             <span><strong>AED {{ application.proposed_starting_bid|floatformat:0|intcomma }}</strong> proposed bid</span>
             <span>{{ application.images.count }} photo{{ application.images.count|pluralize }}</span>
             <span>By {{ application.applicant.display_name|default:application.applicant.phone }}</span>
-            <span>Waiting since {{ application.submitted_at|naturaltime|default:"—" }}</span>
+            <span class="gov-wait">Waiting since {{ application.submitted_at|naturaltime|default:"—" }}</span>
           </div>
           {% if application.applicant.seller_status == "suspended" %}
-            <p class="gov-warning">Vendor suspended: listing requires an explicit override.</p>
+            <p class="governance-flag is-critical">{% include "admin/governance/_icon.html" with name="alert" %} Vendor suspended: listing requires an explicit override.</p>
           {% endif %}
         </div>
         <div class="gov-application-actions">
@@ -91,6 +91,7 @@
   {% endif %}
 {% else %}
   <div class="governance-panel gov-empty-state">
+    <span class="gov-empty-icon tone-good">{% include "admin/governance/_icon.html" with name="check-circle" %}</span>
     <h2>Queue clear</h2>
     <p>There are no applications in this view.</p>
   </div>

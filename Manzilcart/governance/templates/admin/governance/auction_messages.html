@@ -17,7 +17,11 @@
 </div>
 
 <div class="governance-panel">
-  <h2>Buyer threads</h2>
+  <div class="gov-panel-head">
+    <span class="gov-panel-icon tone-{% if governance_auction_messages %}critical{% else %}info{% endif %}">{% include "admin/governance/_icon.html" with name="message" %}</span>
+    <h2>Buyer threads</h2>
+    {% if governance_auction_messages %}<span class="gov-count tone-critical">{{ governance_auction_messages }} new</span>{% endif %}
+  </div>
   <table class="governance-table">
     <thead>
       <tr>
@@ -33,21 +37,22 @@
       {% for conversation in conversations %}
         <tr>
           <td>
-            {{ conversation.auction.reference }} — {{ conversation.auction.title|truncatechars:40 }}
+            <strong>{{ conversation.auction.title|truncatechars:40 }}</strong>
             <br>
-            <span class="governance-kpi-label">{{ conversation.auction.get_status_display }}</span>
+            <span class="governance-kpi-label">{{ conversation.auction.reference }}</span>
+            <span class="governance-pill gov-pill-{{ conversation.auction.status }}">{{ conversation.auction.get_status_display }}</span>
           </td>
           <td>
             {{ conversation.buyer.display_name|default:conversation.buyer.phone }}
             <br>
             <span class="governance-kpi-label">{{ conversation.buyer.phone }}</span>
           </td>
-          <td>{{ conversation.message_count }}</td>
+          <td><span class="gov-num">{{ conversation.message_count }}</span></td>
           <td>
             {% if conversation.unread_buyer_messages %}
               <span class="governance-badge-unread">{{ conversation.unread_buyer_messages }}</span>
             {% else %}
-              —
+              <span class="governance-pill gov-pill-resolved">Read</span>
             {% endif %}
           </td>
           <td>{{ conversation.last_message_at|date:"j M H:i"|default:"—" }}</td>
@@ -57,7 +62,7 @@
         </tr>
       {% empty %}
         <tr>
-          <td colspan="6">
+          <td colspan="6" class="gov-empty-cell">
             No buyer messages yet. Buyers use “Message ManzilCart” on an auction page.
           </td>
         </tr>

@@ -24,7 +24,7 @@
 
 {% if flags %}
   <div class="governance-panel gov-warning-box">
-    {% for flag in flags %}<p>⚠ {{ flag }}</p>{% endfor %}
+    {% for flag in flags %}<p>{% include "admin/governance/_icon.html" with name="alert" %} {{ flag }}</p>{% endfor %}
   </div>
 {% endif %}
 
@@ -37,7 +37,7 @@
         <button type="submit" class="button" name="action" value="pause">Pause bidding</button>
       {% endif %}
       {% if auction.status == "paused" %}
-        <button type="submit" class="button default" name="action" value="resume">Resume bidding</button>
+        <button type="submit" class="button is-good" name="action" value="resume">Resume bidding</button>
       {% endif %}
       {% if auction.status == "live" or auction.status == "paused" %}
         <label class="gov-static-line">Extend by</label>
@@ -61,13 +61,13 @@
       <thead><tr><th>#</th><th>Bidder</th><th>Amount</th><th>Date</th><th>State</th><th>Actions</th></tr></thead>
       <tbody>
         {% for bid in bids %}
-          <tr {% if bid.voided_at %}style="opacity:.55;text-decoration:line-through;"{% endif %}>
+          <tr{% if bid.voided_at %} class="is-voided"{% endif %}>
             <td>{{ bid.pk }}</td>
             <td>{{ bid.bidder }}</td>
-            <td>AED {{ bid.amount|intcomma }}</td>
+            <td><b class="gov-money">AED {{ bid.amount|intcomma }}</b></td>
             <td>{{ bid.created_at|date:"j M H:i" }}</td>
             <td>
-              {% if bid.voided_at %}<span class="governance-flag">voided {{ bid.voided_at|date:"j M H:i" }}</span>
+              {% if bid.voided_at %}<span class="governance-pill gov-pill-rejected">Voided {{ bid.voided_at|date:"j M H:i" }}</span>
               {% elif auction.selected_bid_id == bid.pk %}<span class="governance-pill gov-pill-locked">locked / selected</span>
               {% else %}<span class="governance-pill gov-pill-approved">eligible</span>{% endif %}
             </td>

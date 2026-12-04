@@ -10,15 +10,15 @@
 </div>
 
 <div class="gov-toolbar">
-  <div class="gov-tabs">
-  <a class="button {% if not status %}default{% endif %}" href="?">All vendors</a>
-  <a class="button {% if status == 'verified' %}default{% endif %}" href="?status=verified">Verified</a>
-  <a class="button {% if status == 'pending' %}default{% endif %}" href="?status=pending">Pending</a>
-  <a class="button {% if status == 'suspended' %}default{% endif %}" href="?status=suspended">Suspended</a>
-  </div>
+  <nav class="gov-tabs" aria-label="Vendor status">
+    <a class="{% if not status %}is-active{% endif %}" href="?">All vendors</a>
+    <a class="{% if status == 'verified' %}is-active{% endif %}" href="?status=verified"><span class="governance-pill gov-pill-verified">Verified</span></a>
+    <a class="{% if status == 'pending' %}is-active{% endif %}" href="?status=pending"><span class="governance-pill gov-pill-pending">Pending</span></a>
+    <a class="{% if status == 'suspended' %}is-active{% endif %}" href="?status=suspended"><span class="governance-pill gov-pill-suspended">Suspended</span></a>
+  </nav>
 </div>
 
-<div class="governance-panel" style="overflow-x:auto;">
+<div class="governance-panel">
 <table class="governance-table">
   <thead>
     <tr><th>Vendor</th><th>Phone</th><th>Status</th><th>Active listings</th><th>Active auctions</th><th>KYB</th><th>Chats</th><th>Actions</th></tr>
@@ -26,38 +26,47 @@
   <tbody>
     {% for vendor in vendors %}
       <tr>
-        <td><a href="{% url 'admin:accounts_user_change' vendor.pk %}">{{ vendor }}</a></td>
+        <td>
+          <div class="gov-vendor-name">
+            <span class="gov-avatar gov-tone-{{ vendor.seller_status }}" aria-hidden="true">{% include "admin/governance/_icon.html" with name="users" %}</span>
+            <a href="{% url 'admin:accounts_user_change' vendor.pk %}">{{ vendor }}</a>
+          </div>
+        </td>
         <td>{{ vendor.phone }}</td>
         <td><span class="governance-pill gov-pill-{{ vendor.seller_status }}">{{ vendor.get_seller_status_display }}</span></td>
-        <td>{{ vendor.active_listings }}</td>
-        <td>{{ vendor.active_auctions }}</td>
+        <td><span class="gov-num{% if not vendor.active_listings %} is-zero{% endif %}">{{ vendor.active_listings }}</span></td>
+        <td><span class="gov-num{% if not vendor.active_auctions %} is-zero{% endif %}">{{ vendor.active_auctions }}</span></td>
         <td>
-          {% if vendor.is_mobile_verified %}📱 verified{% else %}<span class="governance-flag">unverified</span>{% endif %}
+          {% if vendor.is_mobile_verified %}
+            <span class="governance-pill gov-pill-verified">Mobile verified</span>
+          {% else %}
+            <span class="governance-pill gov-pill-rejected">Unverified</span>
+          {% endif %}
         </td>
-        <td>{{ vendor.chat_threads }}</td>
+        <td><span class="gov-num{% if not vendor.chat_threads %} is-zero{% endif %}">{{ vendor.chat_threads }}</span></td>
         <td>
-          <form method="post" style="display:inline;">{% csrf_token %}
+          <form method="post" class="gov-inline-form">{% csrf_token %}
             <input type="hidden" name="vendor_id" value="{{ vendor.pk }}">
             {% if vendor.seller_status != "suspended" %}
               <button type="submit" class="button deletelink" name="action" value="suspend_vendor"
-                      onclick="return confirm('Suspend {{ vendor }} and delist all their active items?')">Suspend & freeze</button>
+                      onclick="return confirm('Suspend {{ vendor }} and delist all their active items?')">Suspend &amp; freeze</button>
             {% else %}
-              <button type="submit" class="button default" name="action" value="restore_vendor">Restore to verified</button>
+              <button type="submit" class="button is-good" name="action" value="restore_vendor">Restore to verified</button>
             {% endif %}
           </form>
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="8">No vendors match.</td></tr>
+      <tr><td colspan="8" class="gov-empty-cell">No vendors match.</td></tr>
     {% endfor %}
   </tbody>
 </table>
 </div>
 
 {% if vendors.paginator.count > 30 %}
-  <p>
-    Page {{ vendors.number }} of {{ vendors.paginator.num_pages }}
-    {% if vendors.has_next %} — <a href="?page={{ vendors.next_page_number }}">Next</a>{% endif %}
-  </p>
+  <nav class="gov-pagination" aria-label="Vendor pages">
+    <span>Page {{ vendors.number }} of {{ vendors.paginator.num_pages }}</span>
+    {% if vendors.has_next %}<a class="button" href="?{% if status %}status={{ status }}&amp;{% endif %}page={{ vendors.next_page_number }}">Next</a>{% endif %}
+  </nav>
 {% endif %}
 {% endblock %}

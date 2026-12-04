@@ -18,13 +18,13 @@
 </div>
 
 <div class="gov-toolbar">
-  <div class="gov-tabs">
-    <a class="{% if chosen_view == 'attention' %}is-active{% endif %}" href="?view=attention">Needs attention</a>
+  <nav class="gov-tabs" aria-label="Thread view">
+    <a class="{% if chosen_view == 'attention' %}is-active{% endif %}" href="?view=attention">Needs attention{% if governance_unread_threads %} <span class="tone-critical">{{ governance_unread_threads }}</span>{% endif %}</a>
     <a class="{% if chosen_view == 'needs_reply' %}is-active{% endif %}" href="?view=needs_reply">Waiting for a reply</a>
     <a class="{% if chosen_view == 'open' %}is-active{% endif %}" href="?view=open">Open</a>
     <a class="{% if chosen_view == 'resolved' %}is-active{% endif %}" href="?view=resolved">Resolved</a>
     <a class="{% if chosen_view == 'all' %}is-active{% endif %}" href="?view=all">All threads</a>
-  </div>
+  </nav>
   <form method="get" class="gov-filter">
     {% if chosen_view %}<input type="hidden" name="view" value="{{ chosen_view }}">{% endif %}
     <select name="item_type" onchange="this.form.submit()">
@@ -42,14 +42,14 @@
 </div>
 
 {% for thread in threads %}
-  <div class="governance-panel" style="padding:12px 14px;{% if thread.unread_customer_messages %}border-inline-start:4px solid var(--gov-warn,#d97706);{% endif %}">
+  <div class="governance-panel gov-thread-card{% if thread.unread_customer_messages %} is-unread{% endif %}">
     <div class="gov-thread-item">
       {% if thread.item_cover_url %}
         <a href="{{ thread.item_admin_url }}"><img class="gov-thumb" src="{{ thread.item_cover_url }}" alt="{{ thread.item_title }}"></a>
       {% else %}
-        <a href="{{ thread.item_admin_url }}"><span class="gov-thumb" style="display:flex;align-items:center;justify-content:center;background:var(--darkened-bg,#f1f5f9)">—</span></a>
+        <a href="{{ thread.item_admin_url }}"><span class="gov-thumb gov-thumb-empty">{% include "admin/governance/_icon.html" with name="message" %}</span></a>
       {% endif %}
-      <div style="min-width:0;" class="gov-thread-body">
+      <div class="gov-thread-body">
         <div>
           <span class="gov-thread-title">{{ thread.item_title|truncatechars:52 }}</span>
           <span class="governance-pill gov-pill-{{ thread.content_type.model }}">{{ thread.content_type.model }}</span>
@@ -59,7 +59,7 @@
         <div class="gov-thread-meta">
           {{ thread.customer }} · last message {{ thread.last_message_at|date:"j M Y H:i"|default:"—" }}
         </div>
-        <div class="gov-thread-preview{% if thread.unread_customer_messages %} governance-flag{% endif %}">
+        <div class="gov-thread-preview">
           {% if thread.last_message %}{{ thread.last_message|truncatechars:130 }}{% else %}<em>No messages yet.</em>{% endif %}
         </div>
       </div>
@@ -69,8 +69,10 @@
     </div>
   </div>
 {% empty %}
-  <div class="governance-panel governance-empty">
-    Nothing here — this view is clear. Try “All threads”.
+  <div class="governance-panel gov-empty-state">
+    <span class="gov-empty-icon tone-good">{% include "admin/governance/_icon.html" with name="check-circle" %}</span>
+    <h2>Nothing here</h2>
+    <p>This view is clear. Try “All threads”.</p>
   </div>
 {% endfor %}
 

@@ -13,13 +13,19 @@
 </div>
 
 <div class="governance-kpi-grid">
-  <div class="governance-kpi">
-    <div class="governance-kpi-value">AED {{ gmv }}</div>
-    <div class="governance-kpi-label">Total GMV (accepted deals)</div>
+  <div class="governance-kpi tone-brand">
+    <div class="gov-kpi-top">
+      <span class="gov-kpi-icon">{% include "admin/governance/_icon.html" with name="coins" %}</span>
+      <span class="gov-kpi-chip">Value</span>
+    </div>
+    <div>
+      <div class="governance-kpi-value">AED {{ gmv }}</div>
+      <div class="governance-kpi-label">Total GMV (accepted deals)</div>
+    </div>
   </div>
 </div>
 
-<p class="governance-kpi-label" style="margin-bottom:16px;">
+<p class="gov-note">
   This marketplace settles payment directly between buyer and seller at accept-offer time
   (<code>Deal.agreed_price</code>); there is no escrow or payout ledger yet, so commission
   columns are intentionally absent rather than fabricated.
@@ -27,50 +33,56 @@
 
 <div class="governance-queues">
   <div class="governance-panel" id="disputes">
-    <h2>Dispute resolution (cancellation requests)</h2>
+    <div class="gov-panel-head">
+      <span class="gov-panel-icon tone-critical">{% include "admin/governance/_icon.html" with name="scale" %}</span>
+      <h2>Dispute resolution (cancellation requests)</h2>
+    </div>
     <table class="governance-table">
       <thead><tr><th>Deal</th><th>Requested by</th><th>Reason</th><th>Status</th><th>Decision</th></tr></thead>
       <tbody>
         {% for cancellation in disputes %}
           <tr>
-            <td>{{ cancellation.deal.reference }}<br>
+            <td><strong>{{ cancellation.deal.reference }}</strong><br>
               <span class="governance-kpi-label">{{ cancellation.deal.buyer }} ⇄ {{ cancellation.deal.seller }}</span></td>
             <td>{{ cancellation.requested_by|default:"—" }}</td>
             <td>{{ cancellation.reason|truncatechars:80 }}</td>
             <td><span class="governance-pill gov-pill-{{ cancellation.status }}">{{ cancellation.get_status_display }}</span></td>
             <td>
               {% if cancellation.status == "pending" or cancellation.status == "escalated" %}
-                <form method="post">{% csrf_token %}
+                <form method="post" class="gov-inline-form">{% csrf_token %}
                   <input type="hidden" name="cancellation_id" value="{{ cancellation.pk }}">
-                  <button type="submit" class="button" name="decision" value="accept">Approve cancellation</button>
-                  <button type="submit" class="button" name="decision" value="reject">Keep deal</button>
+                  <button type="submit" class="button deletelink" name="decision" value="accept">Approve cancellation</button>
+                  <button type="submit" class="button is-good" name="decision" value="reject">Keep deal</button>
                 </form>
-              {% else %}{{ cancellation.resolved_at|date:"j M Y"|default:"—" }}{% endif %}
+              {% else %}<span class="governance-kpi-label">Resolved {{ cancellation.resolved_at|date:"j M Y"|default:"—" }}</span>{% endif %}
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="5">No cancellation requests.</td></tr>
+          <tr><td colspan="5" class="gov-clear-cell"><span class="gov-clear">{% include "admin/governance/_icon.html" with name="check-circle" %}No cancellation requests.</span></td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
 
   <div class="governance-panel">
-    <h2>Accepted deals (GMV ledger)</h2>
+    <div class="gov-panel-head">
+      <span class="gov-panel-icon tone-good">{% include "admin/governance/_icon.html" with name="coins" %}</span>
+      <h2>Accepted deals (GMV ledger)</h2>
+    </div>
     <table class="governance-table">
       <thead><tr><th>Reference</th><th>Buyer ⇄ Seller</th><th>Item</th><th>Agreed</th><th>Status</th><th>Accepted</th></tr></thead>
       <tbody>
         {% for deal in deals %}
           <tr>
-            <td>{{ deal.reference }}</td>
+            <td><strong>{{ deal.reference }}</strong></td>
             <td>{{ deal.buyer }} ⇄ {{ deal.seller }}</td>
             <td>{% firstof deal.listing.title deal.auction.title "(item removed)" %}</td>
-            <td>AED {{ deal.agreed_price|default:"—" }}</td>
+            <td><b class="gov-money">AED {{ deal.agreed_price|default:"—" }}</b></td>
             <td><span class="governance-pill gov-pill-{{ deal.status }}">{{ deal.get_status_display }}</span></td>
             <td>{{ deal.accepted_at|date:"j M Y"|default:"—" }}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="6">No deals yet.</td></tr>
+          <tr><td colspan="6" class="gov-empty-cell">No deals yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>
