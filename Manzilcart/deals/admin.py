@@ -1,9 +1,10 @@
 """
-Deal back office: inspect negotiations, offers, service selections and cancellation
-requests; finalise disputed cancellations.
+Deal back office: cancellations, delivery requests and deal events.
 
-Deals and their history are never deleted from the admin. Offers, events and
-cancellations are read-only inlines so every negotiation remains auditable.
+The ``Deal`` and ``DealOffer`` ModelAdmins are intentionally commented out for
+now; their code is kept below so the full negotiation view can be restored
+later. Records are never deleted from the admin, and the remaining models stay
+read-only.
 """
 
 from __future__ import annotations
@@ -75,103 +76,108 @@ class DealEventInline(admin.TabularInline):
         return False
 
 
-@admin.register(Deal)
-class DealAdmin(admin.ModelAdmin):
-    list_display = (
-        "reference_display",
-        "item_display",
-        "buyer",
-        "seller",
-        "emirate",
-        "status",
-        "agreed_price",
-        "accepted_at",
-        "created_at",
-    )
-    list_filter = ("status", "emirate", "created_at")
-    search_fields = (
-        "id",
-        "listing__title",
-        "auction__title",
-        "buyer__phone",
-        "buyer__display_name",
-        "seller__phone",
-        "seller__display_name",
-    )
-    list_select_related = ("listing", "auction", "buyer", "seller", "emirate")
-    date_hierarchy = "created_at"
-    readonly_fields = (
-        "listing",
-        "auction",
-        "buyer",
-        "seller",
-        "emirate",
-        "conversation",
-        "status",
-        "agreed_price",
-        "accepted_offer",
-        "accepted_at",
-        "cancelled_at",
-        "created_at",
-        "updated_at",
-    )
-    fieldsets = (
-        (
-            "Deal",
-            {"fields": ("listing", "auction", "buyer", "seller", "emirate", "conversation")},
-        ),
-        ("Outcome", {
-            "fields": (
-                "status",
-                "agreed_price",
-                "accepted_offer",
-                "accepted_at",
-                "cancelled_at",
-            )
-        }),
-        ("Timestamps", {"fields": ("created_at", "updated_at")}),
-    )
-    inlines = (
-        DealOfferInline,
-        DealServiceSelectionInline,
-        DealCancellationInline,
-        DealEventInline,
-    )
-    actions = ("finalize_selected_cancellations",)
-
-    @admin.display(description="Reference")
-    def reference_display(self, obj):
-        return obj.reference
-
-    @admin.display(description="Item")
-    def item_display(self, obj):
-        return obj.item_title
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-    @admin.action(description="Finalise cancellation for selected deals (operations)")
-    def finalize_selected_cancellations(self, request, queryset):
-        finalised = skipped = 0
-        for deal in queryset:
-            try:
-                services.finalize_cancellation(
-                    deal, actor=request.user, note="Finalised from Django Admin", request=request
-                )
-                finalised += 1
-            except DomainError as exc:
-                skipped += 1
-                self.message_user(
-                    request, f"{deal.reference}: {exc.message}", messages.WARNING
-                )
-        self.message_user(
-            request,
-            f"{finalised} deal(s) cancelled, {skipped} skipped.",
-            messages.SUCCESS if finalised else messages.WARNING,
-        )
+# ---------------------------------------------------------------------------
+# Deals and offers are hidden from the admin dashboard for now. The full
+# ModelAdmin blocks are kept below, commented out, so they can be restored
+# without rewriting them.
+#
+# @admin.register(Deal)
+# class DealAdmin(admin.ModelAdmin):
+#     list_display = (
+#         "reference_display",
+#         "item_display",
+#         "buyer",
+#         "seller",
+#         "emirate",
+#         "status",
+#         "agreed_price",
+#         "accepted_at",
+#         "created_at",
+#     )
+#     list_filter = ("status", "emirate", "created_at")
+#     search_fields = (
+#         "id",
+#         "listing__title",
+#         "auction__title",
+#         "buyer__phone",
+#         "buyer__display_name",
+#         "seller__phone",
+#         "seller__display_name",
+#     )
+#     list_select_related = ("listing", "auction", "buyer", "seller", "emirate")
+#     date_hierarchy = "created_at"
+#     readonly_fields = (
+#         "listing",
+#         "auction",
+#         "buyer",
+#         "seller",
+#         "emirate",
+#         "conversation",
+#         "status",
+#         "agreed_price",
+#         "accepted_offer",
+#         "accepted_at",
+#         "cancelled_at",
+#         "created_at",
+#         "updated_at",
+#     )
+#     fieldsets = (
+#         (
+#             "Deal",
+#             {"fields": ("listing", "auction", "buyer", "seller", "emirate", "conversation")},
+#         ),
+#         ("Outcome", {
+#             "fields": (
+#                 "status",
+#                 "agreed_price",
+#                 "accepted_offer",
+#                 "accepted_at",
+#                 "cancelled_at",
+#             )
+#         }),
+#         ("Timestamps", {"fields": ("created_at", "updated_at")}),
+#     )
+#     inlines = (
+#         DealOfferInline,
+#         DealServiceSelectionInline,
+#         DealCancellationInline,
+#         DealEventInline,
+#     )
+#     actions = ("finalize_selected_cancellations",)
+#
+#     @admin.display(description="Reference")
+#     def reference_display(self, obj):
+#         return obj.reference
+#
+#     @admin.display(description="Item")
+#     def item_display(self, obj):
+#         return obj.item_title
+#
+#     def has_add_permission(self, request):
+#         return False
+#
+#     def has_delete_permission(self, request, obj=None):
+#         return False
+#
+#     @admin.action(description="Finalise cancellation for selected deals (operations)")
+#     def finalize_selected_cancellations(self, request, queryset):
+#         finalised = skipped = 0
+#         for deal in queryset:
+#             try:
+#                 services.finalize_cancellation(
+#                     deal, actor=request.user, note="Finalised from Django Admin", request=request
+#                 )
+#                 finalised += 1
+#             except DomainError as exc:
+#                 skipped += 1
+#                 self.message_user(
+#                     request, f"{deal.reference}: {exc.message}", messages.WARNING
+#                 )
+#         self.message_user(
+#             request,
+#             f"{finalised} deal(s) cancelled, {skipped} skipped.",
+#             messages.SUCCESS if finalised else messages.WARNING,
+#         )
 
 
 @admin.register(DeliveryRequest)
@@ -251,28 +257,31 @@ class DealCancellationAdmin(admin.ModelAdmin):
         return False
 
 
-@admin.register(DealOffer)
-class DealOfferAdmin(admin.ModelAdmin):
-    list_display = ("id", "deal", "sender", "amount", "status", "created_at", "responded_at")
-    list_filter = ("status", "created_at")
-    search_fields = ("deal__id", "deal__listing__title", "sender__phone")
-    list_select_related = ("deal", "sender")
-    readonly_fields = (
-        "deal",
-        "sender",
-        "amount",
-        "status",
-        "note",
-        "in_response_to",
-        "created_at",
-        "responded_at",
-    )
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
+# Offers are hidden from the admin dashboard too; restore this block when the
+# offers admin is needed again.
+#
+# @admin.register(DealOffer)
+# class DealOfferAdmin(admin.ModelAdmin):
+#     list_display = ("id", "deal", "sender", "amount", "status", "created_at", "responded_at")
+#     list_filter = ("status", "created_at")
+#     search_fields = ("deal__id", "deal__listing__title", "sender__phone")
+#     list_select_related = ("deal", "sender")
+#     readonly_fields = (
+#         "deal",
+#         "sender",
+#         "amount",
+#         "status",
+#         "note",
+#         "in_response_to",
+#         "created_at",
+#         "responded_at",
+#     )
+#
+#     def has_add_permission(self, request):
+#         return False
+#
+#     def has_delete_permission(self, request, obj=None):
+#         return False
 
 
 @admin.register(DealEvent)

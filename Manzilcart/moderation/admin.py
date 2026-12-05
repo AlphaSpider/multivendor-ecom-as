@@ -250,7 +250,11 @@ class ListingAdmin(CustomerChatAdminMixin, admin.ModelAdmin):
         if obj is None or obj.pk is None:
             return "Save first"
         url = reverse("admin:moderation_review", args=[obj.pk])
-        return format_html('<a class="button" href="{}">Open review screen</a>', url)
+        return format_html(
+            '<a class="button review-link gov-tone-{}" href="{}">Open review screen</a>',
+            obj.status,
+            url,
+        )
 
     # -- actions -----------------------------------------------------------
     @admin.action(description="Approve and publish selected listings")
@@ -384,7 +388,11 @@ class ListingAdmin(CustomerChatAdminMixin, admin.ModelAdmin):
             Listing.objects.select_related("seller", "emirate", "service_area", "category"),
             pk=listing_id,
         )
-        form = ModerationDecisionForm(request.POST or None)
+        form = ModerationDecisionForm(
+            request.POST or None,
+            status=listing.status,
+            object_kind="listing",
+        )
 
         if request.method == "POST" and form.is_valid():
             decision = form.cleaned_data["decision"]
@@ -447,6 +455,8 @@ class ListingAdmin(CustomerChatAdminMixin, admin.ModelAdmin):
             "reviews": listing.reviews.select_related("reviewer")[:10],
             "changelist_url": reverse("admin:catalog_listing_changelist"),
             "form": form,
+            "current_status": listing.status,
+            "status_label_lower": listing.get_status_display().lower(),
             "opts": self.model._meta,
             "governance_chat": self._chat_context(listing),
         }
@@ -721,7 +731,11 @@ class AuctionAdmin(CustomerChatAdminMixin, admin.ModelAdmin):
         if obj is None or obj.pk is None:
             return "Save first"
         url = reverse("admin:moderation_auction_review", args=[obj.pk])
-        return format_html('<a class="button" href="{}">Open review screen</a>', url)
+        return format_html(
+            '<a class="button review-link gov-tone-{}" href="{}">Open review screen</a>',
+            obj.moderation_status,
+            url,
+        )
 
     @admin.display(description="Edit")
     def staff_edit_link(self, obj):
@@ -865,7 +879,11 @@ class AuctionAdmin(CustomerChatAdminMixin, admin.ModelAdmin):
             ),
             pk=auction_id,
         )
-        form = ModerationDecisionForm(request.POST or None)
+        form = ModerationDecisionForm(
+            request.POST or None,
+            status=auction.moderation_status,
+            object_kind="auction",
+        )
 
         if request.method == "POST" and form.is_valid():
             decision = form.cleaned_data["decision"]
@@ -934,6 +952,8 @@ class AuctionAdmin(CustomerChatAdminMixin, admin.ModelAdmin):
                 "admin:governance_bid_auction", args=[auction.pk]
             ),
             "form": form,
+            "current_status": auction.moderation_status,
+            "status_label_lower": auction.get_moderation_status_display().lower(),
             "opts": self.model._meta,
             "governance_chat": self._chat_context(auction),
         }

@@ -51,6 +51,76 @@ class ModerationAdminTests(TestCase):
         self.client.force_login(self.staff)
         response = self.client.get(reverse("admin:catalog_listing_changelist"))
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "review-link gov-tone-pending")
+
+    def test_decision_choices_follow_the_listing_status(self):
+        from moderation.forms import ModerationDecisionForm
+
+        pending = ModerationDecisionForm(status=Listing.Status.PENDING)
+        self.assertEqual(
+            [value for value, _label in pending.fields["decision"].choices],
+            ["approve", "request_changes", "reject"],
+        )
+
+        approved = ModerationDecisionForm(status=Listing.Status.APPROVED)
+        self.assertEqual(
+            [value for value, _label in approved.fields["decision"].choices],
+            ["request_changes", "suspend"],
+        )
+
+        suspended = ModerationDecisionForm(status=Listing.Status.SUSPENDED)
+        self.assertEqual(
+            [label for _value, label in suspended.fields["decision"].choices],
+            ["Restore and publish", "Reject"],
+        )
+
+        draft = ModerationDecisionForm(status=Listing.Status.DRAFT)
+        self.assertFalse(draft.has_decisions)
+
+    def test_published_listing_review_offers_only_sensible_decisions(self):
+        published = Listing.objects.create(
+            seller=self.seller,
+            title="Live armchair",
+            slug="live-armchair",
+            description="Already on the marketplace.",
+            category=self.category,
+            condition=Listing.Condition.GOOD,
+            asking_price=Decimal("300.00"),
+            emirate=self.emirate,
+            service_area=self.area,
+            status=Listing.Status.APPROVED,
+            submitted_at=timezone.now(),
+            published_at=timezone.now(),
+        )
+        self.client.force_login(self.staff)
+        response = self.client.get(
+            reverse("admin:moderation_review", args=[published.pk])
+        )
+
+        self.assertNotContains(response, "Approve and publish")
+        self.assertContains(response, "Request changes")
+        self.assertContains(response, "Suspend (delist immediately)")
+
+    def test_draft_listing_review_explains_there_is_no_decision(self):
+        draft = Listing.objects.create(
+            seller=self.seller,
+            title="Draft armchair",
+            slug="draft-armchair",
+            description="Not submitted yet.",
+            category=self.category,
+            condition=Listing.Condition.GOOD,
+            asking_price=Decimal("300.00"),
+            emirate=self.emirate,
+            service_area=self.area,
+            status=Listing.Status.DRAFT,
+        )
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("admin:moderation_review", args=[draft.pk]))
+
+        self.assertContains(
+            response, "No moderation decision is available while this listing is draft."
+        )
+        self.assertNotContains(response, "Save decision")
 
     def test_review_screen_loads_and_links_to_catalog_changelist(self):
         self.client.force_login(self.staff)

@@ -4,14 +4,14 @@
 <div class="gov-page-head">
   <div>
     <p class="gov-eyebrow">Members and trust</p>
-    <h1>Vendors</h1>
+    <h1>Users</h1>
     <p class="gov-subtitle">Check verification, review selling activity, and freeze accounts that break marketplace rules.</p>
   </div>
 </div>
 
 <div class="gov-toolbar">
-  <nav class="gov-tabs" aria-label="Vendor status">
-    <a class="{% if not status %}is-active{% endif %}" href="?">All vendors</a>
+  <nav class="gov-tabs" aria-label="User status">
+    <a class="{% if not status %}is-active{% endif %}" href="?">All users</a>
     <a class="{% if status == 'verified' %}is-active{% endif %}" href="?status=verified"><span class="governance-pill gov-pill-verified">Verified</span></a>
     <a class="{% if status == 'pending' %}is-active{% endif %}" href="?status=pending"><span class="governance-pill gov-pill-pending">Pending</span></a>
     <a class="{% if status == 'suspended' %}is-active{% endif %}" href="?status=suspended"><span class="governance-pill gov-pill-suspended">Suspended</span></a>
@@ -21,7 +21,7 @@
 <div class="governance-panel">
 <table class="governance-table">
   <thead>
-    <tr><th>Vendor</th><th>Phone</th><th>Status</th><th>Active listings</th><th>Active auctions</th><th>KYB</th><th>Chats</th><th>Actions</th></tr>
+    <tr><th>User</th><th>Phone</th><th>Status</th><th>Active listings</th><th>Active auctions</th><th>KYB</th><th>Chats</th><th>Actions</th></tr>
   </thead>
   <tbody>
     {% for vendor in vendors %}
@@ -57,14 +57,14 @@
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="8" class="gov-empty-cell">No vendors match.</td></tr>
+      <tr><td colspan="8" class="gov-empty-cell">No users match.</td></tr>
     {% endfor %}
   </tbody>
 </table>
 </div>
 
 {% if vendors.paginator.count > 30 %}
-  <nav class="gov-pagination" aria-label="Vendor pages">
+  <nav class="gov-pagination" aria-label="User pages">
     <span>Page {{ vendors.number }} of {{ vendors.paginator.num_pages }}</span>
     {% if vendors.has_next %}<a class="button" href="?{% if status %}status={{ status }}&amp;{% endif %}page={{ vendors.next_page_number }}">Next</a>{% endif %}
   </nav>

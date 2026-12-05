@@ -161,32 +161,19 @@ def _attach_item_details(threads) -> None:
             for image in item.images.all():
                 thread.item_cover_url = image.image.url
                 break
-            thread.item_admin_url = thread_change_url(thread)
-            if getattr(item, "status", "") == "pending":
-                try:
-                    from django.urls import reverse as _reverse
-
-                    endpoint = (
-                        "admin:moderation_review"
-                        if isinstance(item, Listing)
-                        else "admin:moderation_auction_review"
-                    )
-                    thread.item_admin_url = _reverse(endpoint, args=[item.pk])
-                except Exception:  # noqa: BLE001 - URL may not exist yet
-                    pass
+            thread.item_admin_url = thread_review_url(thread)
 
 
-def thread_change_url(thread: ListingChatThread) -> str:
-    """Deep link from the inbox straight to the item's admin edit screen."""
+def thread_review_url(thread: ListingChatThread) -> str:
+    """Deep link from the inbox to the item's review screen, focused on chat."""
     model = thread.content_type.model_class()
-    if model is None:
+    if model is Listing:
+        endpoint = "admin:moderation_review"
+    elif model is Auction:
+        endpoint = "admin:moderation_auction_review"
+    else:
         return ""
-    from django.contrib.contenttypes.models import ContentType
-
-    return reverse(
-        f"admin:{thread.content_type.app_label}_{thread.content_type.model}_change",
-        args=[thread.object_id],
-    )
+    return reverse(endpoint, args=[thread.object_id]) + "#governance-chat"
 
 
 # ---------------------------------------------------------------------------
@@ -1289,7 +1276,7 @@ def vendors(request):
         "admin/governance/vendors.html",
         _each_context(
             request,
-            title="Vendor governance",
+            title="User governance",
             vendors=page,
             page_obj=page,
             status=status or "",

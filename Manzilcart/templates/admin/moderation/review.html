@@ -81,6 +81,7 @@
   <div>
     <div class="governance-panel">
       <h2>{% translate "Decision" %}</h2>
+      {% if form.has_decisions %}
       <form method="post" action="" id="moderation-decision-form">
         {% csrf_token %}
         {% if form.non_field_errors %}<p class="governance-error">{{ form.non_field_errors }}</p>{% endif %}
@@ -92,7 +93,7 @@
               {{ choice.tag }}
               <span>
                 <span class="gov-option-title">{{ choice.choice_label }}</span>
-                <span class="gov-option-help">{% if value == "approve" %}{% translate "Publish it immediately on the marketplace." %}{% elif value == "request_changes" %}{% translate "Send it back; your reason below goes to the seller." %}{% elif value == "reject" %}{% translate "Keep it unpublished and tell the seller why." %}{% else %}{% translate "Delist now; the seller can appeal." %}{% endif %}</span>
+                <span class="gov-option-help">{% if value == "approve" %}{% if current_status == "suspended" %}{% translate "Restore it to the marketplace." %}{% else %}{% translate "Publish it immediately on the marketplace." %}{% endif %}{% elif value == "request_changes" %}{% if current_status == "approved" %}{% translate "Take it off the marketplace and send it back for edits." %}{% else %}{% translate "Send it back; your reason below goes to the seller." %}{% endif %}{% elif value == "reject" %}{% if current_status == "suspended" %}{% translate "Keep it delisted and tell the seller why." %}{% else %}{% translate "Keep it unpublished and tell the seller why." %}{% endif %}{% else %}{% translate "Delist now; the seller can appeal." %}{% endif %}</span>
               </span>
             </label>
             {% endwith %}
@@ -109,6 +110,14 @@
           <a class="button" href="{{ changelist_url }}">{% translate 'Back to the list' %}</a>
         </div>
       </form>
+      {% else %}
+      <p class="gov-hint">
+        {% blocktranslate with kind=object_kind status=status_label_lower %}No moderation decision is available while this {{ kind }} is {{ status }}.{% endblocktranslate %}
+      </p>
+      <div class="governance-save-row">
+        <a class="button" href="{{ changelist_url }}">{% translate 'Back to the list' %}</a>
+      </div>
+      {% endif %}
     </div>
 
     {% if object_kind == "auction" %}
@@ -127,12 +136,12 @@
       <table class="governance-facts">
         <tr>
           <th>{% translate "Name" %}</th>
-          <td>{% if seller.seller_status == "suspended" %}<span class="governance-pill gov-pill-suspended">{% translate "Vendor suspended" %}</span> {% endif %}{{ seller.display_name|default:"(no name yet)" }}</td>
+          <td>{% if seller.seller_status == "suspended" %}<span class="governance-pill gov-pill-suspended">{% translate "User suspended" %}</span> {% endif %}{{ seller.display_name|default:"(no name yet)" }}</td>
         </tr>
         <tr><th>{% translate "Phone" %}</th><td>{{ seller.phone }}</td></tr>
         {% if seller.email %}<tr><th>{% translate "Email" %}</th><td>{{ seller.email }}</td></tr>{% endif %}
         {% if seller.date_joined %}<tr><th>{% translate "Member since" %}</th><td>{{ seller.date_joined|date:"M Y" }}</td></tr>{% endif %}
-        <tr><th>{% translate "Open this member" %}</th><td><a class="button" href="{{ seller_admin_url }}">{% translate "Vendor page" %}</a></td></tr>
+        <tr><th>{% translate "Open this member" %}</th><td><a class="button" href="{{ seller_admin_url }}">{% translate "User page" %}</a></td></tr>
       </table>
     </div>
 
@@ -148,6 +157,7 @@
     // for decisions that need a note.
     var needsReason = { request_changes: true, reject: true, suspend: true };
     var form = document.getElementById("moderation-decision-form");
+    if (!form) return;
     var reason = form.querySelector("textarea");
     function syncCards() {
       var checked = form.querySelector("input[name='decision']:checked");

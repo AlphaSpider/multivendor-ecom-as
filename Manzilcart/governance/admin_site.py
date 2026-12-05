@@ -48,7 +48,7 @@ GOVERNANCE_NAV = [
         "badge_key": "auction_messages",
     },
     {
-        "name": _("Vendors"),
+        "name": _("Users"),
         "url_name": "admin:governance_vendors",
     },
     {

@@ -17,6 +17,23 @@
     /* The login page has no modules to filter; hide the sidebar frame. */
     body.login #toggle-nav-sidebar,
     body.login #content.main.shifted { margin-inline-start: 0; }
+
+    /* Reclaim the width the desktop layout reserves for the missing sidebar so
+       the form stays centred even if an older cached admin.css is in play.
+       The main element is matched by ID because the desktop rule targets it. */
+    body.login .main > #content-start,
+    body.login .main.shifted > #content-start,
+    body.login .main > .content,
+    body.login .main.shifted > .content {
+      flex: 1 1 100% !important;
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+
+    body.login .governance-login {
+      margin-left: auto;
+      margin-right: auto;
+    }
   </style>
 {% endblock %}
 

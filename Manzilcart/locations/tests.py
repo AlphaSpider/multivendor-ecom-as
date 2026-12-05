@@ -128,6 +128,20 @@ class LandingTests(LocationTestBase):
         self.assertContains(response, "Coming soon")
         self.assertContains(response, "Explore Abu Dhabi Marketplace")
 
+    def test_only_abu_dhabi_card_shows_neighbourhood_count(self):
+        response = self.client.get(reverse("locations:landing"))
+        html = response.content.decode()
+
+        abu_dhabi_card = html.split('data-emirate-slug="abu-dhabi"', 1)[1].split(
+            "</a>", 1
+        )[0]
+        rak_card = html.split('data-emirate-slug="ras-al-khaimah"', 1)[1].split(
+            "</a>", 1
+        )[0]
+
+        self.assertIn("emirate-card-areas", abu_dhabi_card)
+        self.assertNotIn("emirate-card-areas", rak_card)
+
 
 class MarketplaceHomeTests(LocationTestBase):
     def test_logo_redirects_to_browse_page_when_emirate_chosen(self):

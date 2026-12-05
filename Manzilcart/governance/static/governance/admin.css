@@ -1551,6 +1551,24 @@ a.deletelink:hover,
   border-color: var(--gov-good);
 }
 
+/* Moderation review links carry the item's status colour so a queue is easy
+   to scan without reading the Status column. */
+.button.review-link,
+a.button.review-link {
+  background: var(--tone-bg, var(--gov-surface));
+  color: var(--tone-ink, var(--gov-ink));
+  border-color: color-mix(in srgb, var(--tone, var(--gov-line-strong)) 40%, transparent);
+  box-shadow: none;
+}
+
+.button.review-link:hover,
+a.button.review-link:hover {
+  background: var(--tone, var(--gov-primary));
+  color: #ffffff;
+  border-color: var(--tone, var(--gov-primary));
+  filter: none;
+}
+
 .submit-row {
   display: flex;
   align-items: center;
@@ -3659,6 +3677,8 @@ html[data-theme="dark"] .gov-tabs a.is-active span[class*="tone-"] {
   box-shadow: var(--gov-shadow-sm);
   margin-top: 16px;
   overflow: hidden;
+  /* Deep links from the inbox land on #governance-chat; keep the header clear. */
+  scroll-margin-top: 88px;
 }
 
 .governance-chat-header {
@@ -3772,6 +3792,18 @@ body.login #header {
 
 body.login #content {
   padding-top: 44px;
+}
+
+/* The login page hides the navigation panel, but the desktop content rule
+   still reserves 260px for it; reclaim the full width so the form centres.
+   #content-start must be matched by ID, because the desktop rule targets it. */
+body.login .main > #content-start,
+body.login .main.shifted > #content-start,
+body.login .main > .content,
+body.login .main.shifted > .content {
+  flex: 1 1 100% !important;
+  width: 100% !important;
+  max-width: 100% !important;
 }
 
 .governance-login {

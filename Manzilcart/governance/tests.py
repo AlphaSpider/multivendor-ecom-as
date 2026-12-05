@@ -667,6 +667,58 @@ class GovernancePagesTests(GovernanceBase):
                 response = self.client.get(reverse(name))
                 self.assertEqual(response.status_code, 200)
 
+    def test_conversations_app_is_hidden_from_the_admin_sidebar(self):
+        self.client.force_login(self.staff)
+        for name in ("admin:index", "admin:governance_dashboard"):
+            with self.subTest(url=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 200)
+                app_labels = {
+                    app["app_label"] for app in response.context["available_apps"]
+                }
+                self.assertNotIn("conversations", app_labels)
+
+    def test_deals_and_offers_are_hidden_from_the_admin_sidebar(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("admin:index"))
+        self.assertEqual(response.status_code, 200)
+        deals_app = next(
+            app
+            for app in response.context["available_apps"]
+            if app["app_label"] == "deals"
+        )
+        model_names = {model["object_name"] for model in deals_app["models"]}
+        self.assertNotIn("Deal", model_names)
+        self.assertNotIn("DealOffer", model_names)
+        self.assertIn("DealCancellation", model_names)
+        self.assertIn("DealEvent", model_names)
+        self.assertIn("DeliveryRequest", model_names)
+
+    def test_remaining_deals_admin_pages_still_load(self):
+        self.client.force_login(self.staff)
+        for name in (
+            "admin:deals_dealcancellation_changelist",
+            "admin:deals_dealevent_changelist",
+            "admin:deals_deliveryrequest_changelist",
+        ):
+            with self.subTest(url=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 200)
+
+    def test_moderation_inbox_links_to_review_screen_and_chat_anchor(self):
+        self.listing.status = Listing.Status.APPROVED
+        self.listing.published_at = timezone.now()
+        self.listing.save(update_fields=["status", "published_at"])
+        services.get_thread(self.listing)
+        self.client.force_login(self.staff)
+
+        response = self.client.get(
+            reverse("admin:governance_moderation_inbox"), {"view": "all"}
+        )
+
+        review_url = reverse("admin:moderation_review", args=[self.listing.pk])
+        self.assertContains(response, f'href="{review_url}#governance-chat"')
+
     def test_members_cannot_reach_governance_pages(self):
         self.client.force_login(self.seller)
         response = self.client.get(reverse("admin:governance_dashboard"))

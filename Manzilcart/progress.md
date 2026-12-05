@@ -8,7 +8,7 @@
 **Django project:** `Manzilcart` (settings package: `Manzilcart/`)
 **Django app:** originally `mainapp`, renamed to `core` (agreed with the owner)
 **Python venv:** `d:\Django_projects\multivendor-ecom-as\Manzilcart\venv`
-**Last updated:** 2026-11-27
+**Last updated:** 2026-12-05
 
 ---
 
@@ -580,6 +580,79 @@ never creates, inherits from, or references a listing at runtime.
 4. **Tests** (`catalog/tests.py`):
    - Added `test_create_form_renders_colored_condition_choices` (radio markup, all three colour hooks, no blank radio).
    - Catalog suite: **83 tests OK**; auctions: **80 tests OK**; full suite: **414 tests OK**.
+
+### 2026-12-05 — Hide the Conversations App from Django Admin ✅
+
+1. **Admin sidebar** (`conversations/admin.py`):
+   - Removed the `Conversation` and `Message` ModelAdmin registrations, so the "Conversations" app section no longer appears in the admin sidebar or app list.
+   - The customer chat models remain available to the storefront and to the governance custom pages (moderation inbox, auction messages); only staff browsing of member chat history was removed.
+2. **Tests** (`governance/tests.py`):
+   - Added `test_conversations_app_is_hidden_from_the_admin_sidebar`, covering both `admin:index` and the governance dashboard.
+   - Governance suite: **52 tests OK**; full suite: **421 tests OK**.
+
+### 2026-12-05 — Hide Deals & Offers from Django Admin ✅
+
+1. **Deals app** (`deals/admin.py`):
+   - Commented out the `DealAdmin` and `DealOfferAdmin` registrations (code preserved for future use), so "Deals" and "Offers" no longer appear under the DEALS app in the admin sidebar.
+   - "Cancellation requests", "Deal events" and "Delivery requests" remain available; the inline classes are kept so restoring the Deal admin is a simple uncomment.
+2. **Broken link fixed** (`governance/templates/admin/governance/financials.html`):
+   - Commented out the "All deals" button on the Deals & disputes page, since its admin URL no longer exists while the Deal admin is disabled.
+3. **Tests** (`governance/tests.py`):
+   - Added `test_deals_and_offers_are_hidden_from_the_admin_sidebar` and `test_remaining_deals_admin_pages_still_load`.
+   - Governance + deals suites: **90 tests OK**; full suite: **423 tests OK**.
+
+### 2026-12-05 — Rename Vendors to Users & Centre the Admin Login ✅
+
+1. **Navigation** (`governance/admin_site.py`):
+   - The governance nav label changed from "Vendors" to "Users"; the URL name and view are unchanged.
+2. **Users page** (`governance/templates/admin/governance/vendors.html`):
+   - Heading, tab labels, table header, empty state and aria-labels now read "Users"/"User" instead of "Vendors"/"Vendor".
+   - The page title in `governance/admin_views.py` became "User governance".
+3. **Admin login centring** (`governance/static/governance/admin.css` / `otp_login.html`):
+   - The login page has no sidebar, but the desktop rule still targeted `<main id="content-start">` by ID and reserved 260px, pushing the form left. A `body.login` override now matches that ID with higher specificity and reclaims the full width.
+   - Added the same rules inline in `otp_login.html` so the page centres even if an older cached stylesheet is loaded.
+   - Bumped the stylesheet cache-buster to `v=31` in `governance/templates/admin/base_site.html`.
+   - Verified in the browser (with the desktop rule simulated): panel centre = viewport centre.
+4. **Tests**: Governance suite **54 tests OK**; full suite **423 tests OK**.
+
+### 2026-12-05 — Status-Aware Moderation Decisions & Coloured Review Buttons ✅
+
+1. **Decision form** (`moderation/forms.py`):
+   - The available decisions now depend on the item's current status:
+     - Pending: Approve and publish / Request changes / Reject.
+     - Approved: Request changes / Suspend (delist immediately).
+     - Changes requested: Approve / Reject.
+     - Suspended: Restore and publish / Reject.
+     - Draft, rejected, reserved, sold and archived: no decisions, with an explanatory note.
+   - The reason field stays required for changes, rejection and suspension; posted decisions that are not valid for the current status are rejected by the form.
+2. **Review screen** (`templates/admin/moderation/review.html`):
+   - Help text adapts to the action (for example, "Take it off the marketplace…" when requesting changes on a live item, and "Restore it to the marketplace." when restoring a suspended one).
+3. **Review buttons** (`moderation/admin.py`, `governance/static/governance/admin.css`):
+   - "Open review screen" links now carry the item's status colour (amber pending, green approved, orange changes requested, red rejected/suspended), making the moderation queue scannable.
+   - Stylesheet cache-buster bumped to `v=32`.
+4. **Tests** (`moderation/tests.py`):
+   - Added coverage for status-specific choices, the published-listing review screen, draft-listings with no decision, and status-coloured review links.
+   - Moderation + governance suites: **63 tests OK**; full suite: **426 tests OK**.
+
+### 2026-12-05 — Moderation Inbox Links Open the Review Screen & Scroll to Chat ✅
+
+1. **Inbox links** (`governance/admin_views.py`):
+   - Replaced `thread_change_url` with `thread_review_url`, so the card thumbnail and **Open item & chat** button always point at the item's review screen (`admin:moderation_review` for listings, `admin:moderation_auction_review` for auctions) instead of the admin edit page.
+   - The link appends `#governance-chat`; the moderation dashboard's preview thumbnail and **Reply** button use the same URL.
+2. **Chat scroll offset** (`governance/static/governance/admin.css`):
+   - Added `scroll-margin-top: 88px` to `.governance-chat-panel` so the chat is not hidden under the sticky admin header when the hash link lands.
+   - Stylesheet cache-buster bumped to `v=33`.
+3. **Tests** (`governance/tests.py`):
+   - Added `test_moderation_inbox_links_to_review_screen_and_chat_anchor`, which checks the inbox renders the review URL with the chat anchor.
+   - Governance suite: **55 tests OK**; full suite: **427 tests OK**.
+
+### 2026-12-05 — Show Neighbourhood Count Only for Abu Dhabi ✅
+
+1. **Landing cards** (`templates/locations/landing.html`):
+   - The "N neighbourhoods" line is now rendered only for the Abu Dhabi card; Ras Al Khaimah and other coming-soon emirates no longer advertise a neighbourhood count.
+2. **Tests** (`locations/tests.py`):
+   - Added `test_only_abu_dhabi_card_shows_neighbourhood_count`.
+   - Locations suite: **43 tests OK**.
 
 ---
 

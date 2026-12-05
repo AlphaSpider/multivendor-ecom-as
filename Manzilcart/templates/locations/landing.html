@@ -276,7 +276,9 @@
             {% endif %}
           </span>
           <span class="emirate-card-name" data-emirate-name="{{ emirate.name }}">{{ emirate.name }}</span>
+          {% if emirate.slug == 'abu-dhabi' %}
           <span class="emirate-card-areas"><span class="areas-count">{{ emirate.service_areas.count }}</span> <span data-i18n="neighbourhoods">neighbourhood{{ emirate.service_areas.count|pluralize }}</span></span>
+          {% endif %}
           <span class="emirate-card-cta">
             <span data-i18n="{% if emirate.slug != 'abu-dhabi' %}coming_soon_btn{% else %}enter_emirate{% endif %}" data-emirate="{{ emirate.name }}">
               {% if emirate.slug != 'abu-dhabi' %}Coming soon{% else %}Enter {{ emirate.name }}{% endif %}
